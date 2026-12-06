@@ -58,7 +58,6 @@ class Command(MatchTicketmasterCommand):
             if outcome == "linked":
                 groups["linked"].append((venue, match))
                 if not options["dry_run"]:
-                    # update() rather than save(): saving a venue rebakes all its events
                     Venue.objects.filter(pk=venue.pk).update(seatgeek_venue_id=match["id"])
             else:
                 groups[outcome].append((venue, scored))

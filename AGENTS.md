@@ -107,4 +107,4 @@ Write the output of long command runs to `logs/`, never to a temporary or scratc
 
 ## Code style
 
-Match the surrounding code: lowercase comments and docstrings that say *why*, module docstrings that show how to run a command, and small focused functions. Save a venue with `queryset.update()` when its events don't need re-rendering: `Venue.save()` re-renders the stored HTML of every one of its events.
+Match the surrounding code: lowercase comments and docstrings that say *why*, module docstrings that show how to run a command, and small focused functions. `Venue.save()` re-renders the venue's events only when a field the stored event HTML shows has changed (`Venue.EVENT_HTML_FIELDS`: the name, town, neighborhood, state, age policy, accessibility notes, or the coordinates the map pin uses). Saving a link id, a ticket page or a place id does not.
