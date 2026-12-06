@@ -232,11 +232,15 @@ services:
           type: web
           name: newenglandmusic
           envVarKey: LASTFM_API_KEY
-      # inherited from nyc noise and unused, but the settings require them
+      # inherited from nyc noise and unused, but the settings require them.
+      # the token is copied: a value here is written back over the dashboard on every sync
       - key: PROD_INTERNAL_API_SERVER
         value: https://nyc-noise.com/
       - key: RC_DEVELOPER_INTERNAL_TOKEN
-        value: unused
+        fromService:
+          type: web
+          name: newenglandmusic
+          envVarKey: RC_DEVELOPER_INTERNAL_TOKEN
       - key: PYINSTRUMENT_ENABLE
         value: "false"
       - key: DEBUG_TOOLBAR_ENABLE
@@ -300,11 +304,15 @@ services:
           type: web
           name: newenglandmusic
           envVarKey: API_CONTACT_EMAIL
-      # inherited from nyc noise and unused, but the settings require them
+      # inherited from nyc noise and unused, but the settings require them.
+      # the token is copied: a value here is written back over the dashboard on every sync
       - key: PROD_INTERNAL_API_SERVER
         value: https://nyc-noise.com/
       - key: RC_DEVELOPER_INTERNAL_TOKEN
-        value: unused
+        fromService:
+          type: web
+          name: newenglandmusic
+          envVarKey: RC_DEVELOPER_INTERNAL_TOKEN
       - key: PYINSTRUMENT_ENABLE
         value: "false"
       - key: DEBUG_TOOLBAR_ENABLE
@@ -361,11 +369,15 @@ services:
           type: web
           name: newenglandmusic
           envVarKey: AWS_SECRET_ACCESS_KEY
-      # inherited from nyc noise and unused, but the settings require them
+      # inherited from nyc noise and unused, but the settings require them.
+      # the token is copied: a value here is written back over the dashboard on every sync
       - key: PROD_INTERNAL_API_SERVER
         value: https://nyc-noise.com/
       - key: RC_DEVELOPER_INTERNAL_TOKEN
-        value: unused
+        fromService:
+          type: web
+          name: newenglandmusic
+          envVarKey: RC_DEVELOPER_INTERNAL_TOKEN
       - key: PYINSTRUMENT_ENABLE
         value: "false"
       - key: DEBUG_TOOLBAR_ENABLE
