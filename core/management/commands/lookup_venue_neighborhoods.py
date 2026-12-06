@@ -125,7 +125,7 @@ class Command(RecordedCommand, BaseCommand):
         if self.dry_run:
             return
         changed = neighborhood != venue.neighborhood
-        # update(), not save(): only venues whose neighborhood changed are re-rendered below
+        # past shows aren't listed, so only upcoming events are re-rendered below
         Venue.objects.filter(pk=venue.pk).update(
             neighborhood=neighborhood, neighborhood_source=source, neighborhood_checked_at=self.now
         )
