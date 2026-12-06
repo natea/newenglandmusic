@@ -34,17 +34,17 @@
             <div class="artist-previews">
               {% with preview=card.previews %}
                 {% if preview.youtube %}
-                  <a class="youtube-play" href="{% if preview.youtube.video %}https://www.youtube.com/watch?v={{ preview.youtube.video }}{% else %}https://www.youtube.com/channel/{{ preview.youtube.channel }}{% endif %}" data-youtube-video="{{ preview.youtube.video }}" data-youtube-channel="{{ preview.youtube.channel }}" data-artist-name="{{ preview.label }}" target="_blank" rel="noopener" title="Listen to {{ preview.label }} on YouTube">
+                  <a class="youtube-play" href="{% if preview.youtube.video %}https://www.youtube.com/watch?v={{ preview.youtube.video }}{% else %}https://www.youtube.com/channel/{{ preview.youtube.channel }}{% endif %}" data-youtube-video="{{ preview.youtube.video }}" data-youtube-channel="{{ preview.youtube.channel }}" data-artist-name="{{ preview.label }}" data-service="youtube" target="_blank" rel="noopener" title="Listen to {{ preview.label }} on YouTube">
                     <svg class="service-icon youtube-mark" aria-hidden="true"><use href="#icon-youtube"></use></svg>YouTube
                   </a>
                 {% endif %}
                 {% if preview.apple %}
-                  <a class="apple-play" href="https://music.apple.com/us/artist/{{ preview.apple.artist }}" data-apple-artist="{{ preview.apple.artist }}" data-apple-song="{{ preview.apple.song }}" data-apple-album="{{ preview.apple.album }}" data-artist-name="{{ preview.label }}" target="_blank" rel="noopener" title="Listen to {{ preview.label }} on Apple Music">
+                  <a class="apple-play" href="https://music.apple.com/us/artist/{{ preview.apple.artist }}" data-apple-artist="{{ preview.apple.artist }}" data-apple-song="{{ preview.apple.song }}" data-apple-album="{{ preview.apple.album }}" data-artist-name="{{ preview.label }}" data-service="apple_music" target="_blank" rel="noopener" title="Listen to {{ preview.label }} on Apple Music">
                     <svg class="service-icon apple-mark" aria-hidden="true"><use href="#icon-apple-music"></use></svg>Apple Music
                   </a>
                 {% endif %}
                 {% if preview.spotify %}
-                  <a class="spotify-play" href="https://open.spotify.com/artist/{{ preview.spotify }}" data-spotify-artist="{{ preview.spotify }}" target="_blank" rel="noopener" title="Listen to {{ preview.label }} on Spotify">
+                  <a class="spotify-play" href="https://open.spotify.com/artist/{{ preview.spotify }}" data-spotify-artist="{{ preview.spotify }}" data-service="spotify" target="_blank" rel="noopener" title="Listen to {{ preview.label }} on Spotify">
                     <svg class="service-icon spotify-mark" aria-hidden="true"><use href="#icon-spotify"></use></svg>Spotify
                   </a>
                 {% endif %}
