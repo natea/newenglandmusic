@@ -130,6 +130,7 @@ class ListingEventsTestCase(StubbedPostHog, BrowserTestCase):
         page.evaluate("""() => {
             const a = document.createElement("a");
             a.className = "bandcamp-play";
+            a.dataset.service = "bandcamp";
             a.href = "https://belly.bandcamp.com/";
             a.dataset.bandcampKind = "album";
             a.dataset.bandcampId = "111";
