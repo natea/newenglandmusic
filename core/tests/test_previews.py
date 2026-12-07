@@ -267,6 +267,7 @@ class DeployTestCase(SimpleTestCase):
                 ("build", f"{IMAGES}:pr-73"),
                 ("manage", "migrate", "postgres://pr-73-v1", None),
                 ("manage", "set_preview_admin", "postgres://pr-73-v1", "PREVIEW_ADMIN_PASSWORD_HASH"),
+                ("manage", "resave_all_events", "postgres://pr-73-v1", None),
                 ("deploy", "preview-pr-73", f"{IMAGES}:pr-73", "postgres://pr-73-v1", None, "preview-runtime"),
                 ("set_site_url", "preview-pr-73", url),
             ],
