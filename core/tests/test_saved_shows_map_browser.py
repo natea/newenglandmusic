@@ -58,7 +58,7 @@ class SavedShowsMapBrowserTestCase(BrowserTestCase):
         page = self.open_saved(self.boston_show, self.vermont_show)
         self.open_map(page)
         self.assertTrue(page.locator("#map-all").is_visible())
-        self.assertEqual(page.locator('a[data-map="all"]').inner_text(), "HIDE MAP")
+        self.assertEqual(page.locator('a[data-map="all"]').inner_text(), "Hide map")
         pins = self.pins(page)
         self.assertEqual(len(pins), 2)
         self.assertEqual(
@@ -126,12 +126,13 @@ class SavedShowsMapBrowserTestCase(BrowserTestCase):
         self.assertNotIn("vermont show", info.inner_text())
         # with their icon rows, and their days above their times
         self.assertEqual(info.locator("div.event-actions").count(), 2)
-        days = info.locator(".event-time .event-date").all_inner_texts()
-        self.assertEqual(days, [f"{self.day1:%a}\n{short_date(self.day1)}", f"{self.day3:%a}\n{short_date(self.day3)}"])
+        # (in the time column's small capitals)
+        days = [day.casefold() for day in info.locator(".event-time .event-date").all_inner_texts()]
+        self.assertEqual(days, [f"{self.day1:%a}\n{short_date(self.day1)}".casefold(), f"{self.day3:%a}\n{short_date(self.day3)}".casefold()])
         # the day, the date and the time on lines of their own
         self.assertEqual(
-            [line.strip() for line in info.locator(".event-time").first.inner_text().split("\n") if line.strip()],
-            [f"{self.day1:%a}", short_date(self.day1), "7:00pm"],
+            [line.strip().casefold() for line in info.locator(".event-time").first.inner_text().split("\n") if line.strip()],
+            [f"{self.day1:%a}".casefold(), short_date(self.day1).casefold(), "7:00 pm"],
         )
         # and the text starts where the listing's does: the time column keeps its width
         widths = page.evaluate(
@@ -160,15 +161,12 @@ class SavedShowsMapBrowserTestCase(BrowserTestCase):
         self.open_map(page)
         page.click('a[data-map="all"]')
         self.assertFalse(page.locator("#map-all").is_visible())
-        self.assertEqual(page.locator('a[data-map="all"]').inner_text(), "SHOW MAP")
+        self.assertEqual(page.locator('a[data-map="all"]').inner_text(), "Show on map")
 
     def test_day_maps_unchanged(self):
         _, page = self.open_page("/")
         key = f"{self.day1:%m%d%y}"
-        # the homepage opens its first day's map by itself, which may be today's: open this one
-        page.wait_for_function("() => window.siteMaps && Object.keys(window.siteMaps).length")
-        if not page.evaluate(f"() => !!window.siteMaps['{key}']"):
-            page.click(f'a[data-date="{key}"]')
+        page.click(f'a[data-date="{key}"]')
         page.wait_for_function(f"() => window.siteMaps && window.siteMaps['{key}']")
         times = page.evaluate(f"() => window.siteMaps['{key}'].features.map(f => f.properties.startTime)")
         self.assertEqual(times, ["7:00pm"])
@@ -177,3 +175,75 @@ class SavedShowsMapBrowserTestCase(BrowserTestCase):
         self.assertEqual(page.locator(f"#map-{key}-info .event-date").count(), 0)
         self.assertEqual(page.locator(f"#map-{key}-info div.event").count(), 1)
         self.assertFalse(page.evaluate("() => !!window.siteMaps.all"))
+
+
+@override_settings(PROTOMAPS_API_KEY="fake-protomaps-key")
+class DayMapBrowserTestCase(BrowserTestCase):
+    """the listing's day map, from "Home — map shown" (site-layout: "Show on map" maps the shows listed)"""
+
+    def setUp(self):
+        super().setUp()
+        today = beginning_of_day(get_current_new_york_datetime())
+        self.day = today + datetime.timedelta(days=1, hours=19)
+        self.key = f"{self.day:%m%d%y}"
+        obriens = Venue.objects.create(name="O'Brien's", latitude=42.3533, longitude=-71.1324, state="MA")
+        sinclair = Venue.objects.create(name="The Sinclair", latitude=42.3746, longitude=-71.1210, state="MA")
+        nowhere = Venue.objects.create(name="Nowhere", state="MA")
+        self.brookelen = Event.objects.create(title="Brookelen", starttime=self.day, venue=obriens)
+        Event.objects.create(title="Horse Jumper of Love", starttime=self.day + datetime.timedelta(hours=1), venue=sinclair)
+        Event.objects.create(title="unplaced show", starttime=self.day, venue=nowhere)
+        Event.objects.create(title="cancelled show", starttime=self.day, venue=sinclair, is_cancelled=True)
+
+    def open_map(self, page):
+        page.click(f'a[data-date="{self.key}"]')
+        page.wait_for_function(f"() => window.siteMaps && window.siteMaps['{self.key}']")
+
+    def test_nothing_opens_by_itself(self):
+        _, page = self.open_page("/")
+        page.wait_for_load_state("load")
+        self.assertFalse(page.evaluate("() => !!(window.siteMaps && Object.keys(window.siteMaps).length)"))
+        self.assertEqual(page.locator(".day-map canvas").count(), 0)
+        self.assertFalse([url for url in self.blocked if "protomaps" in url])
+        self.assertEqual(page.locator(f'a[data-date="{self.key}"]').inner_text(), "Show on map")
+
+    def test_opening_and_closing(self):
+        _, page = self.open_page("/")
+        link = page.locator(f'a[data-date="{self.key}"]')
+        self.open_map(page)
+        self.assertTrue(page.locator(f"#map-{self.key}").is_visible())
+        self.assertEqual((link.inner_text(), link.get_attribute("aria-expanded")), ("Hide map", "true"))
+        # two of the day's four listed shows can have a pin
+        self.assertEqual(page.locator(f"#map-{self.key} .map-count").inner_text().casefold(), "2 of 4 shows on the map")
+        link.click()
+        self.assertFalse(page.locator(f"#map-{self.key}").is_visible())
+        self.assertEqual((link.inner_text(), link.get_attribute("aria-expanded")), ("Show on map", "false"))
+
+    def test_a_pins_callout(self):
+        _, page = self.open_page("/")
+        self.open_map(page)
+        page.evaluate(
+            f"""() => {{
+                const m = window.siteMaps['{self.key}'];
+                m.showPin(m.features.find(f => f.properties.divId === 'event-{self.brookelen.pk}'));
+            }}"""
+        )
+        callout = page.locator(".map-callout")
+        self.assertEqual(callout.locator(".map-callout-name").inner_text(), "Brookelen")
+        self.assertEqual(callout.locator(".map-callout-line").inner_text(), "O'Brien's · 7:00 PM · See show")
+        self.assertEqual(callout.locator("a").get_attribute("href"), f"/event/{self.brookelen.pk}")
+
+    def test_pins_take_the_token_colours(self):
+        _, page = self.open_page("/")
+        self.open_map(page)
+        colours = page.evaluate(
+            "() => ['map-pin', 'accent', 'ink'].map(n => getComputedStyle(document.documentElement).getPropertyValue('--color-' + n).trim())"
+        )
+        self.assertTrue(all(colours), colours)
+
+    def test_no_link_for_a_day_with_nothing_to_pin(self):
+        later = self.day + datetime.timedelta(days=2)
+        Event.objects.create(title="nowhere show", starttime=later, venue=Venue.objects.get(name="Nowhere"))
+        _, page = self.open_page("/")
+        page.wait_for_load_state("load")
+        self.assertEqual(page.locator(f'a[data-date="{later:%m%d%y}"]').count(), 0)
+        self.assertEqual(page.locator(f'a[data-date="{self.key}"]').count(), 1)

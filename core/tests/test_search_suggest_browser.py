@@ -36,7 +36,8 @@ class SearchSuggestBrowserTestCase(BrowserTestCase):
         options = self.options(page)
         self.assertEqual(options.count(), 1)
         self.assertEqual(options.locator(".suggest-group").inner_text().casefold(), "bands & artists")
-        self.assertEqual(options.locator(".suggest-kind").inner_text(), "Band")
+        # the kind in small capitals
+        self.assertEqual(options.locator(".suggest-kind").inner_text().casefold(), "band")
         self.assertEqual(options.locator(".suggest-name").inner_text(), "Belly")
         # what was typed is marked in the name
         self.assertEqual(options.locator(".suggest-name mark").inner_text(), "Bel")
@@ -48,7 +49,7 @@ class SearchSuggestBrowserTestCase(BrowserTestCase):
         box.press_sequentially("paradise")
         options = self.options(page)
         page.wait_for_function("document.querySelectorAll('.autocomplete__option').length === 2")
-        self.assertEqual(options.locator(".suggest-kind").all_inner_texts(), ["Venue", "Show"])
+        self.assertEqual([kind.casefold() for kind in options.locator(".suggest-kind").all_inner_texts()], ["venue", "show"])
         # what a screen reader hears: the option's accessible name, the visible row being hidden from it
         names = [page.evaluate("el => el.getAttribute('role')", option.element_handle()) for option in options.all()]
         self.assertEqual(names, ["option", "option"])

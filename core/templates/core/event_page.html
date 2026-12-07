@@ -7,51 +7,139 @@
 
 {% block content %}
 {% comment %}
-  an event's own page (add-event-pages, core/views/event_page.py): the band page's index card,
-  with the date on the tab and the bill in the lavender strip
+  an event's own page (add-event-pages, core/views/event_page.py), from the paper artboard
+  "StageHopper — Event — page": breadcrumbs through the venue; the date and time in small caps;
+  the headliner large, "Tonight" beside it when it is, the openers after "with"; a bar of
+  tickets, save and the venue's page, with the calendar and share links at its right; then
+  "Listen first" and "About this show" at the left, and the facts and the venue's next shows
+  at the right. the article carries the row's id and name, so the analytics script
+  (core/js/analytics.js) names the show a ticket or calendar link belongs to.
 {% endcomment %}
-<article class="act event-page{% if event.is_cancelled %} is-cancelled{% endif %}" aria-labelledby="event-headliner">
-  <p class="act-tab event-page-when"><time datetime="{{ event.starttime|date:'c' }}">{{ event.starttime|date:'D M j' }}{% if event.starttime_override %} · {{ event.starttime_override }}{% else %} · {{ event.starttime|time:'g:i a' }}{% endif %}</time></p>
-  <div class="act-card">
+<article id="event-{{ event.pk }}" data-title-and-artists="{{ event.title_and_artists }}"
+         class="event-page{% if event.is_cancelled %} is-cancelled{% endif %} flex flex-col px-4 pb-18 pt-7 sm:px-8 lg:px-gutter"
+         aria-labelledby="event-headliner">
+
+  <nav aria-label="Breadcrumb" class="text-sm">
+    <ol class="flex flex-wrap gap-x-2.5 gap-y-1">
+      {% for label, url in breadcrumbs %}
+        {% if url %}
+          <li><a href="{{ url }}" class="link">{{ label }}</a></li>
+          <li aria-hidden="true" class="text-quiet">/</li>
+        {% else %}
+          <li aria-current="page" class="text-ink">{{ label }}</li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+  </nav>
+
+  <header class="flex flex-col gap-2.5 pb-9 pt-11">
+    <p class="event-page-when label text-label"><time datetime="{{ event.starttime|date:'c' }}">{{ event.starttime|date:'l, F j' }} · {% if event.starttime_override %}{{ event.starttime_override }}{% else %}{{ event.starttime|date:'g:i A' }}{% endif %}</time></p>
     {% if event.is_cancelled %}
-      <p class="event-page-status">This show is cancelled.</p>
+      <p class="event-page-status font-mono text-label font-medium uppercase tracking-[0.08em] text-danger">This show is cancelled.</p>
     {% elif is_past %}
-      <p class="event-page-status">This show has passed.</p>
+      <p class="event-page-status font-mono text-label font-medium uppercase tracking-[0.08em] text-quiet">This show has passed.</p>
     {% endif %}
-
-    {% if title_line %}<p class="event-page-title-line">{{ title_line }}</p>{% endif %}
-    <div class="act-next event-page-bill">
-      <h1 id="event-headliner" class="event-page-headliner">{% for text, url in headliner %}{% if url %}<a href="{{ url }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endfor %}</h1>
-      {% if openers %}<p class="event-page-openers">with {% for opener in openers %}{% for text, url in opener %}{% if url %}<a href="{{ url }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if title_line %}<p class="event-page-title-line font-mono text-label uppercase tracking-[0.08em] text-quiet">{{ title_line }}</p>{% endif %}
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <h1 id="event-headliner" class="event-page-headliner break-words font-display text-display-sm font-extrabold [&_a]:hover:underline sm:text-display{% if event.is_cancelled %} line-through{% endif %}">{% for text, url in headliner %}{% if url %}<a href="{{ url }}">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endfor %}</h1>
+      {% if is_tonight and not event.is_cancelled %}<span class="bg-accent px-2.5 py-0.5 font-mono text-label/5.5 font-medium uppercase tracking-[0.06em] text-on-accent">Tonight</span>{% endif %}
     </div>
-    <div class="act-next-actions" id="event-{{ event.pk }}" data-title-and-artists="{{ event.title_and_artists }}">{{ actions }}</div>
+    {% if openers %}<p class="event-page-openers text-xl/7.5 text-quiet">with {% for opener in openers %}{% for text, url in opener %}{% if url %}<a href="{{ url }}" class="link font-medium">{{ text }}</a>{% else %}{{ text }}{% endif %}{% endfor %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  </header>
 
-    {% if links %}
-      <p class="event-page-links">{% for label, url in links %}<a href="{{ url }}" target="_blank" rel="noopener">{{ label }}<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens another site)</span></a>{% endfor %}</p>
-    {% endif %}
+  {% comment %}
+    the bar: the ticket link filled, the save toggle (a form, saved in place by
+    core/js/saved_shows.js, which keeps its title, pressed state and is-saved class), the
+    venue's own page; then the calendar file, google calendar and share as text links
+  {% endcomment %}
+  <div class="flex flex-col gap-4 border-b border-t-2 border-b-rule border-t-ink py-4.5 md:flex-row md:items-center md:justify-between">
+    <div class="flex flex-wrap items-center gap-2.5">
+      {% for label, url in links %}
+        {% if label == "Tickets" %}
+          <a href="{{ url }}" target="_blank" rel="noopener" class="ticket rounded-pill bg-ink px-5.5 py-2.75 text-base font-semibold text-on-ink hover:underline">{{ label }}{% if event.price and "free" not in event.price|lower %} {{ event.price }}{% endif %}<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens another site)</span></a>
+        {% endif %}
+      {% endfor %}
+      <form class="save-form" method="post" action="/saved/toggle/{{ event.pk }}">
+        <input type="hidden" name="next" value="{{ request.path }}#event-{{ event.pk }}">
+        <button type="submit" class="save save-pill{% if is_saved %} is-saved{% endif %}" data-event-id="{{ event.pk }}" aria-pressed="{% if is_saved %}true{% else %}false{% endif %}" title="{{ save_label }}"><svg aria-hidden="true"><use href="#icon-save"></use></svg><span class="when-unsaved">Save</span><span class="when-saved">Saved</span></button>
+      </form>
+      {% for label, url in links %}
+        {% if label != "Tickets" %}
+          <a href="{{ url }}" target="_blank" rel="noopener" class="rounded-pill border border-rule px-5 py-2.5 text-base font-medium text-ink hover:border-ink">{{ label }}<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens another site)</span></a>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-detail/6 font-medium">
+      <a href="/event/{{ event.pk }}/ics" class="ical link">Add to calendar</a>
+      <a href="/event/{{ event.pk }}/gcal" class="gcal link">Google Calendar</a>
+      <a href="/event/{{ event.pk }}" class="share link" data-event-title="{{ event.title_and_artists }}" onclick="return Share(this, '{{ event.pk }}')">Share</a>
+    </div>
+  </div>
 
-    <dl class="act-fields">
-      <dt>Venue</dt>
-      <dd>{% if event.venue_override %}{{ event.venue_override|safe }}{% elif venue %}<b>{% if venue_url %}<a href="{{ venue_url }}">{{ venue.name }}</a>{% else %}{{ venue.name }}{% endif %}</b>{% if venue.location %}, {{ venue.location }}{% endif %}{% else %}Unknown venue{% endif %}</dd>
-      {% if event.price %}<dt>Price</dt><dd>{{ event.price }}</dd>{% endif %}
-      {% if event.age_policy %}<dt>Ages</dt><dd>{{ event.age_policy }}</dd>{% endif %}
-      {% if event.age_policy_emoji or venue.accessibility_notes and not event.venue_override %}<dt>Access</dt><dd>{% if event.age_policy_emoji %}{{ event.age_policy_emoji }} {% endif %}{% if venue.accessibility_notes and not event.venue_override %}{{ venue.accessibility_notes }}{% endif %}</dd>{% endif %}
-    </dl>
+  <div class="flex flex-col gap-11 pt-10 lg:flex-row lg:gap-18">
+    <div class="flex min-w-0 grow basis-0 flex-col gap-11">
+      {% if artist_previews %}
+        <section class="event-page-listen flex flex-col gap-4" aria-labelledby="listen-first">
+          <h2 id="listen-first" class="font-display text-section font-extrabold">Listen first</h2>
+          <div class="border-y border-rule py-3.5">
+            {% include 'core/artist_previews.html' %}
+          </div>
+        </section>
+      {% endif %}
 
-    {% if event.preface or event.description %}
-      <div class="act-bio event-page-description">
-        <div class="act-ruled">
-          {% if event.preface %}<p>{{ event.preface|safe }}</p>{% endif %}
-          {% if event.description %}<p>{{ event.description|safe }}</p>{% endif %}
+      {% if event.preface or event.description %}
+        <section class="event-page-description flex flex-col gap-3.5" aria-labelledby="about-show">
+          <h2 id="about-show" class="font-display text-section font-extrabold">About this show</h2>
+          <div class="prose-site max-w-160 text-lg/7">
+            {% if event.preface %}<p>{{ event.preface|safe }}</p>{% endif %}
+            {% if event.description %}<p>{{ event.description|safe }}</p>{% endif %}
+          </div>
+          {% if listing_host %}<p class="text-sm text-quiet">Listing from <a href="{{ event.hyperlink }}" target="_blank" rel="noopener" class="link">{{ listing_host }}</a></p>{% endif %}
+        </section>
+      {% endif %}
+    </div>
+
+    <aside class="flex w-full shrink-0 flex-col gap-10 lg:w-100" aria-label="About the venue">
+      {% comment %} the facts, each row only when it's known {% endcomment %}
+      <dl class="event-page-facts flex flex-col border-t-2 border-ink text-detail/6">
+        <div class="flex gap-4 border-b border-rule py-3">
+          <dt class="w-27.5 shrink-0 text-quiet">Venue</dt>
+          <dd class="flex flex-col">{% if event.venue_override %}<span class="font-semibold">{{ event.venue_override|safe }}</span>{% elif venue %}<span class="link font-semibold">{% if venue_url %}<a href="{{ venue_url }}">{{ venue.name }}</a>{% else %}{{ venue.name }}{% endif %}</span>{% if venue.location %}<span class="text-quiet">{{ venue.location }}</span>{% endif %}{% else %}<span class="text-quiet">Unknown venue</span>{% endif %}</dd>
         </div>
-      </div>
-    {% endif %}
+        {% if distance or maps_link %}
+          <div class="flex gap-4 border-b border-rule py-3">
+            <dt class="w-27.5 shrink-0 text-quiet">{% if distance %}Distance{% else %}Directions{% endif %}</dt>
+            <dd class="font-medium">{% if distance %}{{ distance }}{% if maps_link %} · {% endif %}{% endif %}{% if maps_link %}<a href="{{ maps_link }}" target="_blank" rel="noopener" class="map link">Directions<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens another site)</span></a>{% endif %}</dd>
+          </div>
+        {% endif %}
+        {% if event.price %}<div class="flex gap-4 border-b border-rule py-3"><dt class="w-27.5 shrink-0 text-quiet">Price</dt><dd class="font-medium">{{ event.price }}</dd></div>{% endif %}
+        {% if event.age_policy %}<div class="flex gap-4 border-b border-rule py-3"><dt class="w-27.5 shrink-0 text-quiet">Ages</dt><dd class="font-medium">{{ event.age_policy }}</dd></div>{% endif %}
+        {% if event.age_policy_emoji or venue.accessibility_notes and not event.venue_override %}<div class="flex gap-4 border-b border-rule py-3"><dt class="w-27.5 shrink-0 text-quiet">Access</dt><dd class="font-medium">{% if event.age_policy_emoji %}{{ event.age_policy_emoji }} {% endif %}{% if venue.accessibility_notes and not event.venue_override %}{{ venue.accessibility_notes }}{% endif %}</dd></div>{% endif %}
+      </dl>
 
-    {% if artist_previews %}
-      <section class="event event-page-listen" aria-label="Listen">
-        {% include 'core/artist_previews.html' %}
-      </section>
-    {% endif %}
+      {% if next_shows %}
+        <section class="event-page-next flex flex-col" aria-labelledby="next-at-venue">
+          <div class="flex items-end justify-between gap-4 border-b-2 border-ink pb-3">
+            <h2 id="next-at-venue" class="font-display text-name font-extrabold">Next at {{ venue.name }}</h2>
+            {% if venue_url %}<a href="{{ venue_url }}" class="link shrink-0 text-sm font-medium">All {{ venue_show_count }} show{{ venue_show_count|pluralize }}</a>{% endif %}
+          </div>
+          <ul class="flex flex-col">
+            {% for show in next_shows %}
+              <li class="flex items-center gap-4.5 border-b border-rule py-3.5">
+                <time datetime="{{ show.starttime|date:'c' }}" class="flex w-11 shrink-0 flex-col">
+                  <span class="font-display text-[26px]/7 font-extrabold tracking-[-0.02em]">{{ show.starttime|date:'j' }}</span>
+                  <span class="font-mono text-[11px]/3.5 uppercase tracking-[0.08em] text-quiet">{{ show.starttime|date:'D' }}</span>
+                </time>
+                <div class="flex min-w-0 grow basis-0 flex-col">
+                  <a href="/event/{{ show.pk }}" class="text-base font-semibold text-ink hover:underline{% if show.is_cancelled %} line-through{% endif %}">{{ show.title_and_artists }}</a>
+                  <span class="text-sm text-quiet">{% if show.starttime_override %}{{ show.starttime_override }}{% else %}{{ show.starttime|date:'g:i A' }}{% endif %}{% if show.price %} · {{ show.price }}{% endif %}{% if show.starttime|date:'n' != event.starttime|date:'n' %} · {{ show.starttime|date:'M' }}{% endif %}</span>
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+    </aside>
   </div>
 </article>
 {% endblock content %}

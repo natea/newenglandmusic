@@ -1,12 +1,49 @@
-{# a show in the search results, compact: date, title, venue and town, and its icon row #}
+{% comment %}
+  a show in the search results, from the paper artboard "StageHopper — Search — results": an
+  upcoming show is the listing's row with its date over its time, the name with what was
+  searched marked, the venue and its place, the price and the bookmark, and the link icons on
+  a quiet line; a past show is a plain row, its date and year, its name and where it was.
+  drawn here, not the stored listing html, as the stored row carries no date
+{% endcomment %}
 {% load event_actions search_marks %}
-<li class="show-row{% if is_past %} is-past{% endif %}" id="event-{{ event.pk }}" data-title-and-artists="{{ event.title_and_artists }}">
-  <time datetime="{{ event.starttime|date:'c' }}">{% if event.starttime|date:'Y' == this_year %}{{ event.starttime|date:'M j' }}{% else %}{{ event.starttime|date:'M j' }} <small>{{ event.starttime|date:'Y' }}</small>{% endif %}</time>
-  <div>
-    <a class="show-title" href="/event/{{ event.pk }}">{{ event.title_and_artists|marked:query }}</a>
-    <div class="show-meta">
-      <span class="show-where">{% if event.venue %}{{ event.venue.name }}{% if event.venue.location %}, {{ event.venue.location }}{% endif %}{% else %}{{ event.venue_override|default:'' }}{% endif %}{% if event.is_cancelled %} · cancelled{% endif %}</span>
-      {% event_actions event %}
-    </div>
+{% if is_past %}
+<li class="show-row is-past flex flex-col gap-1 border-t border-rule py-4 sm:flex-row sm:items-start sm:gap-6" id="event-{{ event.pk }}" data-title-and-artists="{{ event.title_and_artists }}">
+  <time class="flex shrink-0 flex-row gap-2 font-mono text-quiet sm:w-28 sm:flex-col sm:gap-0" datetime="{{ event.starttime|date:'c' }}">
+    <span class="text-sm/6 uppercase">{{ event.starttime|date:'M j' }}</span>
+    <span class="text-xs/4.5 max-sm:text-sm/6">{{ event.starttime|date:'Y' }}</span>
+  </time>
+  <a class="show-title min-w-0 grow basis-0 text-base font-medium text-ink hover:underline" href="/event/{{ event.pk }}">{{ event.title_and_artists|marked:query }}</a>
+  <span class="show-where text-detail/6 text-quiet sm:w-venue sm:shrink-0">{% if event.venue %}{{ event.venue.name }}{% if event.venue.city_town %} · {{ event.venue.city_town }}{% endif %}{% else %}{{ event.venue_override|default:'' }}{% endif %}{% if event.is_cancelled %} · cancelled{% endif %}</span>
+  <span class="hidden shrink-0 sm:block sm:w-price" aria-hidden="true"></span>
+</li>
+{% else %}
+<li class="show-row event-row flex flex-col gap-3 border-t border-rule py-5.5 sm:flex-row sm:items-start sm:gap-6" id="event-{{ event.pk }}" data-title-and-artists="{{ event.title_and_artists }}">
+  <time class="flex shrink-0 flex-row gap-2 font-mono uppercase sm:w-28 sm:flex-col sm:gap-0" datetime="{{ event.starttime|date:'c' }}">
+    <span class="text-sm/7 font-medium text-ink">{{ event.starttime|date:'D M j' }}</span>
+    <span class="text-sm/5.5 text-quiet max-sm:text-sm/7">{% if event.starttime_override %}{{ event.starttime_override }}{% else %}{{ event.starttime|date:'g:i A' }}{% endif %}</span>
+  </time>
+  <div class="flex min-w-0 grow basis-0 flex-col gap-0.5">
+    <a class="show-title font-display text-name font-extrabold text-ink hover:underline{% if event.is_cancelled %} line-through{% endif %}" href="/event/{{ event.pk }}">{{ event.title_and_artists|marked:query }}</a>
+    {% if event.is_cancelled %}<span class="font-mono text-xs/4 font-medium uppercase tracking-[0.08em] text-danger">Cancelled</span>{% endif %}
+    <div class="mt-2">{% event_link_icons event %}</div>
+  </div>
+  <div class="show-where flex w-full shrink-0 flex-col gap-0.5 sm:w-56 lg:w-venue">
+    {% if event.venue_override %}
+      <span class="text-base/7 font-semibold text-ink">{{ event.venue_override|safe }}</span>
+    {% elif event.venue %}
+      {% if event.venue.slug %}<a href="{{ event.venue.get_absolute_url }}" class="link text-base/7 font-semibold">{{ event.venue.name }}</a>{% else %}<span class="text-base/7 font-semibold text-ink">{{ event.venue.name }}</span>{% endif %}
+      <span class="text-detail text-quiet">{{ event.venue.location }}{% if event.age_policy %} · {{ event.age_policy }}{% endif %}</span>
+    {% endif %}
+  </div>
+  <div class="flex shrink-0 items-center gap-4 sm:h-7 sm:w-price sm:justify-end">
+    {% if event.price and "free" in event.price|lower %}
+      <span class="price font-mono text-label font-medium uppercase text-ink">Free</span>
+    {% elif event.ticket_hyperlink %}
+      <a href="{{ event.ticket_hyperlink }}" target="_blank" rel="noopener" class="ticket price bg-accent px-2 font-mono text-label/5.5 font-medium uppercase text-on-accent hover:underline">Tix{% if event.price %} {{ event.price }}{% endif %}</a>
+    {% elif event.price %}
+      <span class="price bg-accent px-2 font-mono text-label/5.5 font-medium uppercase text-on-accent">{{ event.price }}</span>
+    {% endif %}
+    {% event_save event %}
   </div>
 </li>
+{% endif %}

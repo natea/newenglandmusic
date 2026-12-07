@@ -1,59 +1,110 @@
 {% extends 'core/base.html' %}
-{% load event_actions %}
+{% load event_actions search_marks %}
 
 {% block head %}
 {% endblock head %}
 
 {% block content %}
 {% if search_counts %}{{ search_counts|json_script:"search-counts" }}{% endif %}
-<article class="act act-search" aria-labelledby="search-name">
-  <h1 class="act-tab" id="search-name">Search{% if query %}: {{ query }}{% endif %}</h1>
-  <div class="act-card">
-    {# bands and artists, then venues (core/search_kinds.py); a kind with no match isn't shown #}
+{% comment %}
+  the search results (core/views/search.py), from the paper artboard "StageHopper — Search —
+  results": a "Jump to" rail at the left with each section's count; at the right what was
+  searched as the heading with the count of results, then a section per kind (bands and
+  artists, venues, upcoming shows, past shows, pages), what was searched marked in each name.
+  a kind with no match isn't shown, in the rail or below. below 1024px the rail sits above.
+{% endcomment %}
+<div class="flex flex-col gap-8 px-4 pb-18 pt-8 sm:px-8 lg:flex-row lg:gap-rail-gap lg:px-gutter lg:pt-12">
+
+  {% if search_counts.total %}
+    <nav class="search-rail flex shrink-0 flex-col gap-2.5 lg:w-rail" aria-label="Jump to">
+      <span class="label">Jump to</span>
+      <ul class="flex flex-col">
+        {% for group, matches in groups %}
+          <li><a href="#{{ group|slugify }}" class="flex justify-between gap-4 border-b border-rule py-1.75 text-detail/6 font-medium text-ink hover:text-link"><span>{{ group }}</span><span class="jump-count font-mono text-label/6 font-normal text-quiet">{{ matches|length }}</span></a></li>
+        {% endfor %}
+        {% if upcoming_shows %}<li><a href="#shows" class="flex justify-between gap-4 border-b border-rule py-1.75 text-detail/6 font-medium text-ink hover:text-link"><span>Shows</span><span class="jump-count font-mono text-label/6 font-normal text-quiet">{{ upcoming_shows|length }}</span></a></li>{% endif %}
+        {% if past_shows %}<li><a href="#past-shows" class="flex justify-between gap-4 border-b border-rule py-1.75 text-detail/6 font-medium text-ink hover:text-link"><span>Past shows</span><span class="jump-count font-mono text-label/6 font-normal text-quiet">{{ past_shows|length }}</span></a></li>{% endif %}
+        {% if results_pages %}<li><a href="#pages" class="flex justify-between gap-4 border-b border-rule py-1.75 text-detail/6 font-medium text-ink hover:text-link"><span>Pages</span><span class="jump-count font-mono text-label/6 font-normal text-quiet">{{ results_pages|length }}</span></a></li>{% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+
+  <article class="act-search flex min-w-0 grow basis-0 flex-col" aria-labelledby="search-name">
+    <div class="flex flex-col gap-4 pb-9 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <span class="label text-label">Search results</span>
+        <h1 id="search-name" class="break-words font-display text-display-sm font-extrabold sm:text-display">{% if query %}“{{ query }}”{% else %}Search{% endif %}</h1>
+      </div>
+      {% if query %}
+        <p class="shrink-0 text-base sm:pb-2"><span class="font-semibold">{{ search_counts.total }} result{{ search_counts.total|pluralize }}</span> across New England</p>
+      {% endif %}
+    </div>
+
+    {# bands and artists, then venues (core/search_kinds.py) #}
     {% for group, matches in groups %}
-      <section class="search-kind">
-        <h2 class="search-head">{{ group }} <small>{{ matches|length }}</small></h2>
-        {# two columns, as on /bands, once there are enough to fill them #}
-        <ul class="index-entries{% if matches|length >= 8 %} index-entries--two{% endif %}">
+      <section id="{{ group|slugify }}" class="search-kind flex flex-col pb-11" aria-labelledby="{{ group|slugify }}-head">
+        <div class="flex items-baseline gap-3 border-t-2 border-ink py-3.5">
+          <h2 class="search-head font-display text-name font-extrabold" id="{{ group|slugify }}-head">{{ group }}</h2>
+          <span class="section-count font-mono text-label tracking-[0.06em] text-quiet">{{ matches|length }}</span>
+        </div>
+        <ul class="flex flex-col border-b border-rule">
           {% for match in matches %}
-            {% include "core/index_entry.html" with name=match.name query=query url=match.url kind=match.index_kind place=match.index_place when=match.when %}
+            <li class="search-entry flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-rule py-3.5">
+              <a class="index-name link text-lg/6.5 font-semibold [&_mark]:font-extrabold" href="{{ match.url }}">{{ match.name|marked:query }}</a>
+              <span class="index-detail min-w-0 grow basis-0 text-detail text-quiet">{% if match.index_kind %}{{ match.index_kind }}{% if match.index_place %} · {% endif %}{% endif %}{{ match.index_place }}</span>
+              {% if match.when %}
+                <span class="text-sm text-quiet">Next show</span>
+                <time class="index-next font-mono text-label/5.5 font-medium uppercase {% if match.when < week_ahead %}bg-accent px-2 text-on-accent{% else %}text-ink{% endif %}" datetime="{{ match.when|date:'c' }}">{% if match.when|date:'Y' == this_year %}{{ match.when|date:'D M j' }}{% else %}{{ match.when|date:'M j, Y' }}{% endif %}</time>
+              {% endif %}
+            </li>
           {% endfor %}
         </ul>
       </section>
     {% endfor %}
 
     {% if upcoming_shows %}
-      <section class="search-kind">
-        <h2 class="search-head">Shows <small>{{ upcoming_shows|length }} upcoming</small></h2>
-        <ul class="show-rows">
+      <section id="shows" class="search-kind flex flex-col pb-11" aria-labelledby="shows-head">
+        <div class="flex items-baseline gap-3 border-t-2 border-ink py-3.5">
+          <h2 class="search-head font-display text-name font-extrabold" id="shows-head">Shows</h2>
+          <span class="section-count font-mono text-label uppercase tracking-[0.06em] text-quiet">{{ upcoming_shows|length }} upcoming</span>
+        </div>
+        <ul class="show-rows flex flex-col border-b border-rule">
           {% for event in upcoming_shows %}{% include "core/search_show.html" %}{% endfor %}
         </ul>
       </section>
     {% endif %}
 
     {% if past_shows %}
-      <section class="search-kind">
-        <h2 class="search-head">Past shows <small>{{ past_shows|length }}, newest first</small></h2>
-        <ul class="show-rows">
+      <section id="past-shows" class="search-kind flex flex-col pb-11" aria-labelledby="past-shows-head">
+        <div class="flex items-baseline gap-3 border-t-2 border-ink py-3.5">
+          <h2 class="search-head font-display text-name font-extrabold" id="past-shows-head">Past shows</h2>
+          <span class="section-count font-mono text-label uppercase tracking-[0.06em] text-quiet">{{ past_shows|length }}, newest first</span>
+        </div>
+        <ul class="show-rows flex flex-col border-b border-rule">
           {% for event in past_shows %}{% include "core/search_show.html" with is_past=True %}{% endfor %}
         </ul>
       </section>
     {% endif %}
 
     {% if results_pages %}
-      <section class="search-kind">
-        <h2 class="search-head">Pages <small>{{ results_pages|length }}</small></h2>
-        <ul class="index-entries">
+      <section id="pages" class="search-kind flex flex-col pb-11" aria-labelledby="pages-head">
+        <div class="flex items-baseline gap-3 border-t-2 border-ink py-3.5">
+          <h2 class="search-head font-display text-name font-extrabold" id="pages-head">Pages</h2>
+          <span class="section-count font-mono text-label tracking-[0.06em] text-quiet">{{ results_pages|length }}</span>
+        </div>
+        <ul class="flex flex-col border-b border-rule">
           {% for page in results_pages %}
-            {% include "core/index_entry.html" with name=page.title query=query url=page.get_absolute_url kind="" place="" when=None %}
+            <li class="search-entry border-t border-rule py-3.5"><a class="index-name link text-lg/6.5 font-semibold [&_mark]:font-extrabold" href="{{ page.get_absolute_url }}">{{ page.title|marked:query }}</a></li>
           {% endfor %}
         </ul>
       </section>
     {% endif %}
 
     {% if query and not groups and not upcoming_shows and not past_shows and not results_pages %}
-      <p class="act-meta">Nothing found for “{{ query }}”. Try part of a name, or browse <a href="/bands">bands &amp; artists A to Z</a>.</p>
+      <p class="border-t-2 border-ink pt-6 text-base">Nothing found for “{{ query }}”. Try part of a name, or browse <a href="/bands" class="link">bands &amp; artists A to Z</a>.</p>
+    {% elif not query %}
+      <p class="border-t-2 border-ink pt-6 text-base">Search for a band, an artist, a venue or a show with the box at the top of the page.</p>
     {% endif %}
-  </div>
-</article>
+  </article>
+</div>
 {% endblock content %}
