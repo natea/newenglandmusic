@@ -188,7 +188,7 @@ class ListingEventsTestCase(StubbedPostHog, BrowserTestCase):
     def test_a_submissions_email_stays_out(self):
         page = self.stubbed_page("/submit-event")
         page.fill("input[name=user_submission_email]", "someone.private@example.org")
-        page.click("input[type=submit], button[type=submit]")
+        page.click(".event-submission button[type=submit]")
         page.wait_for_load_state()
         sent = json.dumps(self.captures(page))
         self.assertNotIn("someone.private", sent)
@@ -202,6 +202,8 @@ class ListingEventsTestCase(StubbedPostHog, BrowserTestCase):
         sent = json.dumps(self.captures(page))
         for value in ("42.36", "-71.05", "mi away"):
             self.assertNotIn(value, sent)
+        # the row's distance ("· 4.6 mi") stays out too
+        self.assertNotRegex(sent, r"\d mi\b")
 
 
 @override_settings(**ON)

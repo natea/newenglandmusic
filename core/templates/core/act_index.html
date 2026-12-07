@@ -1,43 +1,63 @@
 {% extends 'core/base.html' %}
-{% load sass_tags %}
+
 
 {% block head %}
-  <link href="{% sass_src 'scss/band.scss' %}" rel="stylesheet" type="text/css" />
-  <link href="{% sass_src 'scss/act_index.scss' %}" rel="stylesheet" type="text/css" />
 {% endblock head %}
 
 {% block content %}
-<article class="act act-index" aria-labelledby="index-name">
-  <h1 class="act-tab" id="index-name">Bands &amp; artists</h1>
-  <div class="act-card">
-    <p class="act-meta">{{ count }} band{{ count|pluralize }} and artist{{ count|pluralize }}, A to Z</p>
+{% comment %}
+  the a–z index of bands and artists, from the paper artboard "Bands — listing": breadcrumbs, the
+  heading with its count line, the letter rail across the page, then at the left the "Not sure
+  who to see?" box and at the right each letter's large initial over its guide line and its
+  entries in two columns (one below 1024px). the artboard's filters (playing soon, near me, bands
+  or solo artists, new england or touring) aren't built: the site can't filter acts that way yet
+{% endcomment %}
+<article class="act-index flex flex-col px-4 pb-18 pt-6 sm:px-8 lg:px-gutter" aria-labelledby="index-name">
+  <nav class="text-sm/5" aria-label="Breadcrumb">
+    <ol class="flex flex-wrap gap-2.5">
+      <li class="flex gap-2.5"><a href="/" class="link">Home</a><span class="text-quiet" aria-hidden="true">/</span></li>
+      <li aria-current="page">Bands &amp; artists</li>
+    </ol>
+  </nav>
 
-    <nav class="index-rail" aria-label="Jump to a letter">
-      {% for letter, has_acts in rail %}
-        {% if has_acts %}<a href="#letter-{% if letter == '#' %}0{% else %}{{ letter }}{% endif %}">{{ letter }}</a>{% else %}<span aria-hidden="true">{{ letter }}</span>{% endif %}
-      {% endfor %}
-    </nav>
+  <div class="flex flex-col gap-2 pb-6 pt-7 sm:flex-row sm:items-baseline sm:justify-between">
+    <h1 id="index-name" class="font-display text-[40px]/12 font-bold tracking-tight text-ink">Bands &amp; artists</h1>
+    <p class="act-meta shrink-0 text-[15px]/6 text-quiet"><span class="font-semibold text-ink">{{ count|floatformat:"g" }} act{{ count|pluralize }}</span> · {{ with_shows|floatformat:"g" }} with upcoming shows</p>
+  </div>
 
-    {% for letter, pages in groups %}
-      {% with anchor=letter|cut:"#"|default:"0" %}
-      <section class="index-letter" id="letter-{{ anchor }}" aria-labelledby="letter-{{ anchor }}-head">
-        <h2 class="index-initial" id="letter-{{ anchor }}-head">{{ letter }}</h2>
-        <div class="index-pages">
-        {% for first, last, acts in pages %}
-          <div class="index-page">
-            {# guide words, as at the top of a printed index page #}
-            <div class="index-guide" aria-hidden="true"><span>{{ first }}</span>{% if last != first %}<span>{{ last }}</span>{% endif %}</div>
-            <ul class="index-entries">
-              {% for act in acts %}
-                {% include "core/index_entry.html" with name=act.index_name url=act.get_absolute_url kind=act.kind place=act.place when=act.next_show %}
-              {% endfor %}
-            </ul>
-          </div>
-        {% endfor %}
-        </div>
-      </section>
-      {% endwith %}
+  <nav class="index-rail flex flex-wrap items-center justify-between gap-y-1 border-y border-rule py-2.5" aria-label="Jump to a letter">
+    {% for letter, has_acts in rail %}
+      {% if has_acts %}<a class="w-7 shrink-0 rounded-pill text-center font-mono text-sm/7 font-medium text-ink hover:bg-ink hover:text-on-ink focus-visible:bg-ink focus-visible:text-on-ink" href="#letter-{% if letter == '#' %}0{% else %}{{ letter }}{% endif %}">{{ letter }}</a>{% else %}<span class="w-7 shrink-0 text-center font-mono text-sm/7 font-medium text-faint" aria-hidden="true">{{ letter }}</span>{% endif %}
     {% endfor %}
+  </nav>
+
+  <div class="flex flex-col gap-10 pt-9 lg:flex-row lg:gap-12">
+    <aside class="shrink-0 lg:w-50">
+      <div class="flex flex-col gap-2 rounded-xl bg-accent p-4 text-on-accent">
+        <h2 class="font-display text-lg/5.5 font-bold">Not sure who to see?</h2>
+        <p class="text-sm/5">Flip through acts playing near you, one at a time.</p>
+        <a href="{% url 'discover' %}" class="text-sm/5 font-semibold underline decoration-1 underline-offset-3">Discover bands →</a>
+      </div>
+    </aside>
+
+    <div class="flex min-w-0 grow basis-0 flex-col gap-12">
+      {% for letter, acts in groups %}
+        {% with anchor=letter|cut:"#"|default:"0" last=acts|last %}
+        <section class="index-letter scroll-mt-4" id="letter-{{ anchor }}" aria-labelledby="letter-{{ anchor }}-head">
+          {# the guide line: how many acts, and the first and last as they're printed #}
+          <div class="flex items-baseline gap-4 border-b-2 border-ink pb-3">
+            <h2 class="index-initial font-display text-7xl/16 font-extrabold tracking-[-0.04em] text-ink" id="letter-{{ anchor }}-head">{{ letter }}</h2>
+            <p class="index-guide min-w-0 text-[15px]/6 text-quiet">{{ acts|length|floatformat:"g" }} act{{ acts|length|pluralize }} · {{ acts.0.name }}{% if acts|length > 1 %} to {{ last.name }}{% endif %}</p>
+          </div>
+          <ul class="index-entries lg:columns-2 lg:gap-14">
+            {% for act in acts %}
+              {% include "core/index_entry.html" with name=act.name url=act.get_absolute_url kind=act.kind place=act.place when=act.next_show %}
+            {% endfor %}
+          </ul>
+        </section>
+        {% endwith %}
+      {% endfor %}
+    </div>
   </div>
 </article>
 {% endblock content %}

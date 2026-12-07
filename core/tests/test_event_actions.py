@@ -5,6 +5,7 @@ from unittest import mock
 from core.event_actions import actions_html
 from core.models import Event, SpotifyArtistLink, Venue
 from core.tests.new_england_fixture import new_england_venue
+from core.tests.page_parts import has_class, one, select, text
 from core.saved_shows import COOKIE_NAME, MAX_SAVED, format_saved, parse_saved
 from core.tests.spotify_fixture import CREDENTIALS
 from core.utils_datemath import beginning_of_day, get_current_new_york_datetime
@@ -12,12 +13,19 @@ from django.test import TestCase
 from django.utils import timezone
 
 ROW = re.compile(r'<div class="event-actions">(.*?)</div>', re.S)
+SAVE = re.compile(r'<form class="save-form".*?</form>', re.S)
 
 
 def row_of(html, event):
     """the icon row inside the event's element on a page"""
     start = html.index(f'id="event-{event.pk}"')
     return ROW.search(html, start).group(1)
+
+
+def save_of(html, event):
+    """the event's bookmark, at the end of its row after the price (redesign-screens-with-tailwind)"""
+    start = html.index(f'id="event-{event.pk}"')
+    return SAVE.search(html, start).group(0)
 
 
 class IconRowTestCase(TestCase):
@@ -32,12 +40,15 @@ class IconRowTestCase(TestCase):
         return self.client.get("/").content.decode()
 
     def test_icons_with_names_in_order(self):
-        row = row_of(self.homepage(), self.event)
+        html = self.homepage()
+        row = row_of(html, self.event)
         names = re.findall(r'\stitle="([^"]+)"', row)
         self.assertEqual(
             names,
-            ["Download to your calendar (.ics)", "Add to Google Calendar", "Map: Paradise Rock Club", "Share", "Save show"],
+            ["Download to your calendar (.ics)", "Add to Google Calendar", "Map: Paradise Rock Club", "Share"],
         )
+        # the bookmark is at the row's end, after the price, named the same way
+        self.assertEqual(re.findall(r'\stitle="([^"]+)"', save_of(html, self.event)), ["Save show"])
         # no icon has visible text, so each title is also its accessible name
         self.assertNotRegex(re.sub(r"<[^>]+>", "", row).strip(), r"\w")
         self.assertIn(f'href="/event/{self.event.pk}/ics"', row)
@@ -65,22 +76,29 @@ class IconRowTestCase(TestCase):
             )
             self.event.save()
             html = self.homepage()
-        event = html[html.index(f'id="event-{self.event.pk}"'):]
-        text_ends = event.index('<div class="event-ticket">')
-        self.assertLess(text_ends, event.index('<div class="event-actions">'))
-        self.assertLess(event.index('<div class="event-actions">'), event.index('<div class="artist-previews">'))
-        # none of the links, nor any "+", left in the text
-        text = event[: text_ends]
-        self.assertNotIn('class="ical"', text)
-        self.assertNotRegex(re.sub(r"<[^>]+>", " ", text), r"\s\+\s")
+        element = one(html, f"#event-{self.event.pk}")
+        content = one(element, ".event-content")
+        parts = [child for child in content.iter() if has_class(child, "event-headline") or has_class(child, "event-actions") or has_class(child, "artist-previews")]
+        # the show's name, then its own quiet line of icons, then the play buttons
+        self.assertEqual(
+            [next(name for name in ("event-headline", "event-actions", "artist-previews") if has_class(part, name)) for part in parts],
+            ["event-headline", "event-actions", "artist-previews"],
+        )
+        # the bookmark is at the row's end, not among the icons
+        self.assertEqual(len(select(one(element, ".event-ticket"), ".save")), 1)
+        self.assertEqual(select(one(element, ".event-actions"), ".save"), [])
+        # none of the links, nor any "+", in the show's text
+        heading = text(one(element, ".event-headline"))
+        self.assertNotRegex(heading, r"\s\+\s")
 
     def test_search_results(self):
         html = self.client.get("/?s=show").content.decode()
-        self.assertIn('class="save"', row_of(html, self.event))
+        self.assertIn('class="save"', save_of(html, self.event))
 
     def test_not_in_the_stored_html(self):
         stored = Event.objects.get(pk=self.event.pk).baked_html_template
-        self.assertIn("<!--event-actions-->", stored)
+        for placeholder in ("<!--event-icons-->", "<!--event-save-->", "<!--event-distance-->"):
+            self.assertIn(placeholder, stored)
         for link in ('class="ical"', 'class="gcal"', 'class="map"', 'class="share"', 'class="save'):
             self.assertNotIn(link, stored)
 
@@ -96,14 +114,14 @@ class IconRowTestCase(TestCase):
         other = Event.objects.create(title="other show", starttime=self.tomorrow, venue=self.paradise)
         self.client.cookies[COOKIE_NAME] = format_saved([self.event.pk])
         html = self.homepage()
-        saved, unsaved = row_of(html, self.event), row_of(html, other)
+        saved, unsaved = save_of(html, self.event), save_of(html, other)
         self.assertIn('class="save is-saved"', saved)
         self.assertIn('aria-pressed="true" title="Saved (click to remove)"', saved)
         self.assertIn('class="save"', unsaved)
         self.assertIn('aria-pressed="false" title="Save show"', unsaved)
 
     def test_back_to_the_same_page_and_event(self):
-        row = row_of(self.client.get("/?state=nowhere").content.decode(), self.event)
+        row = save_of(self.client.get("/?state=nowhere").content.decode(), self.event)
         self.assertIn(f'name="next" value="/?state=nowhere#event-{self.event.pk}"', row)
 
 

@@ -1,23 +1,24 @@
-{% extends 'core/base.html' %}
-
-{% block content %}
-  <div id='maincontent' class='static_page digestPage'>
-    <h1 class="digestTab">Sign in</h1>
-    <form method="post" action="{% url 'digest_sign_in' %}" class="digestCard">
-      {% csrf_token %}
-      {% if error %}<p class="digestErrors" role="alert">{{ error }}</p>{% endif %}
-      {% if sent %}
-        <p>If {{ email }} gets the weekly email, we sent it a 6-digit code. It works once, for 15 minutes.</p>
-        <input type="hidden" name="email" value="{{ email }}">
-        <p><label><b>Code</b><br><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" size="8" maxlength="6" required></label></p>
-        <p><button type="submit">Sign in</button></p>
-        <p class="digestHint">No code? <a href="{% url 'digest_sign_in' %}">Send a new one</a></p>
-      {% else %}
-        <p>No password. We email you a code.</p>
-        <p><label><b>Email address</b><br><input type="email" name="email" placeholder="you@example.com" size="34" maxlength="254" required autocomplete="email"></label></p>
-        <p><button type="submit">Send me a code</button></p>
-        <p class="digestHint">New here? <a href="{% url 'digest_signup' %}">Sign up for the weekly email</a></p>
-      {% endif %}
-    </form>
-  </div>
-{% endblock %}
+{% extends 'core/text_page.html' %}
+{% block crumbs %}<li aria-hidden="true" class="text-quiet">/</li><li><a href="{% url 'digest_signup' %}" class="link">Weekly email</a></li>{% endblock crumbs %}
+{% block crumb %}Sign in{% endblock crumb %}
+{% block page_title %}Sign in{% endblock page_title %}
+{% block page_body %}
+<div class="digestPage flex flex-col gap-6">
+  <form method="post" action="{% url 'digest_sign_in' %}" class="digestCard form-site flex flex-col gap-4 text-base">
+    {% csrf_token %}
+    {% if error %}<p class="digestErrors border-l-4 border-danger bg-surface px-4 py-3 text-detail font-medium text-danger" role="alert">{{ error }}</p>{% endif %}
+    {% if sent %}
+      <p>If {{ email }} gets the weekly email, we sent it a 6-digit code. It works once, for 15 minutes.</p>
+      <input type="hidden" name="email" value="{{ email }}">
+      <p><label>Code<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" size="8" maxlength="6" required class="mt-1"></label></p>
+      <p><button type="submit" class="rounded-pill bg-ink px-5 py-2 text-sm font-medium text-on-ink hover:bg-quiet">Sign in</button></p>
+      <p class="digestHint text-detail text-quiet">No code? <a href="{% url 'digest_sign_in' %}" class="link">Send a new one</a></p>
+    {% else %}
+      <p>No password. We email you a code.</p>
+      <p><label>Email address<input type="email" name="email" placeholder="you@example.com" size="34" maxlength="254" required autocomplete="email" class="mt-1 w-full"></label></p>
+      <p><button type="submit" class="rounded-pill bg-ink px-5 py-2 text-sm font-medium text-on-ink hover:bg-quiet">Send me a code</button></p>
+      <p class="digestHint text-detail text-quiet">New here? <a href="{% url 'digest_signup' %}" class="link">Sign up for the weekly email</a></p>
+    {% endif %}
+  </form>
+</div>
+{% endblock page_body %}

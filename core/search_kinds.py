@@ -79,7 +79,9 @@ def acts(query, limit):
 
 
 def venue_url(venue):
-    """the venue's page once venues have pages (add-venue-pages); until then, a search for its shows"""
+    """the venue's own page (add-venue-pages); a search for its shows only if it has no slug yet"""
+    if venue.slug:
+        return venue.get_absolute_url()
     return "/?" + urlencode({"s": venue.name})
 
 
@@ -89,7 +91,7 @@ def venues(query, limit):
     if not key:
         return []
     found = [
-        venue for venue in Venue.objects.exclude(is_active=False).only("name", "city_town", "state", "neighborhood").order_by("name")
+        venue for venue in Venue.objects.exclude(is_active=False).only("name", "slug", "city_town", "state", "neighborhood").order_by("name")
         if key in normalize(venue.name)
     ]
     found.sort(key=lambda venue: not normalize(venue.name).startswith(key))

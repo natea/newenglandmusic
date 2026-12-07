@@ -55,6 +55,9 @@ class Previews:
         # a preview whose migrations no longer apply starts again on a fresh branch
         database_url = self.migrate(number, image, database_url)
         self.shell.manage(image, plan.preview_env(database_url), "set_preview_admin", secret="PREVIEW_ADMIN_PASSWORD_HASH")
+        # the copied shows keep the html the live site stored for them; render them again with
+        # this pull request's templates, or the listing shows the live site's rows
+        self.shell.manage(image, plan.preview_env(database_url), "resave_all_events", "--upcoming")
         service = plan.service_name(number)
         # a service that exists keeps its address, so it is deployed once, with its address
         url = self.shell.service_url(service)

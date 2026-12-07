@@ -6,6 +6,7 @@ aren't listed, nor are acts marked inactive, which keep their pages; /artists re
 """
 
 import unicodedata
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.cache import cache
@@ -21,10 +22,6 @@ from core.views.act_page import origin_of
 
 LETTERS = ["#", *"ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
 
-# entries on one "page" of the index: two columns of twenty, read down one then the other
-# without scrolling back up, each page headed by its first and last names as guide words
-PAGE_SIZE = 40
-
 # the countries musicbrainz gives as an act's area, shortened for the index's narrow columns
 SHORT_AREAS = {"United States": "US", "United Kingdom": "UK"}
 
@@ -33,12 +30,6 @@ def sort_name(name):
     """the name as it's filed: "The Atlantics" under A"""
     name = name.strip()
     return name[4:].lstrip() if name.lower().startswith("the ") else name
-
-
-def index_name(name):
-    """the name as an index prints it: "The Atlantics" as "Atlantics, The", so it reads where it's filed"""
-    filed = sort_name(name)
-    return f"{filed}, {name.strip()[:3]}" if filed != name.strip() else name
 
 
 def letter_of(name):
@@ -51,14 +42,6 @@ def short_origin(act):
     """the act's town, or its musicbrainz area with "United States" as "US" """
     origin = origin_of(act)
     return SHORT_AREAS.get(origin, origin)
-
-
-def pages_of(acts):
-    """a letter's acts in pages of PAGE_SIZE: [(first name, last name, acts)]"""
-    return [
-        (page[0].index_name, page[-1].index_name, page)
-        for page in (acts[start:start + PAGE_SIZE] for start in range(0, len(acts), PAGE_SIZE))
-    ]
 
 
 def live_acts():
@@ -97,7 +80,6 @@ def act_index(request):
 def render_act_index(request):
     groups = {letter: [] for letter in LETTERS}
     for act in live_acts():
-        act.index_name = index_name(act.name)
         act.kind = "band" if isinstance(act, Band) else "artist"
         act.place = short_origin(act)
         groups[letter_of(act.name)].append(act)
@@ -105,9 +87,14 @@ def render_act_index(request):
         request,
         "core/act_index.html",
         {
-            "groups": [(letter, pages_of(acts)) for letter, acts in groups.items() if acts],
+            # each letter is one run of entries under one guide line, its first and last names
+            # as they're printed (redesign-screens-with-tailwind)
+            "groups": [(letter, acts) for letter, acts in groups.items() if acts],
             "rail": [(letter, bool(acts)) for letter, acts in groups.items()],
             "count": sum(len(acts) for acts in groups.values()),
+            "with_shows": sum(1 for acts in groups.values() for act in acts if act.next_show),
+            # a next show within the week is set on the accent
+            "soon_before": beginning_of_day(get_current_new_york_datetime()) + timedelta(days=7),
             # a show in another year carries its year
             "this_year": str(get_current_new_york_datetime().year),
             "meta": get_meta(

@@ -10,6 +10,7 @@ from core.utils_datemath import (
 )
 
 from .geo_fixture import load_geo_fixture
+from .page_parts import select
 
 
 class GeoFilterPageTestCase(TestCase):
@@ -54,8 +55,9 @@ class FilterListingTestCase(GeoFilterPageTestCase):
 
     def test_no_region_menu(self):
         response = self.client.get("/")
-        self.assertContains(response, '<select name="state">')
-        self.assertContains(response, '<select name="metro">')
+        html = response.content.decode()
+        self.assertEqual(len(select(html, 'form.geoFilter select[name="state"]')), 1)
+        self.assertEqual(len(select(html, 'form.geoFilter select[name="metro"]')), 1)
         self.assertNotContains(response, 'name="region"')
 
     def test_filter_by_region(self):
@@ -68,7 +70,7 @@ class FilterListingTestCase(GeoFilterPageTestCase):
     def test_region_and_state_together(self):
         response = self.client.get("/?region=new-england-south&state=vermont")
         self.assertEqual(self.titles(response), set())
-        self.assertContains(response, "no events match these filters")
+        self.assertContains(response, "No shows match these filters")
         self.assertContains(response, 'href="/?clear=1"')
 
     def test_month_archive(self):
@@ -86,7 +88,7 @@ class FilterListingTestCase(GeoFilterPageTestCase):
     def test_no_filter(self):
         response = self.client.get("/")
         self.assertEqual(len(self.titles(response)), 6)
-        self.assertNotContains(response, "no events match these filters")
+        self.assertNotContains(response, "No shows match these filters")
 
     def test_no_areas_synced_shows_no_form(self):
         GeoArea.objects.all().delete()

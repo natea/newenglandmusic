@@ -6,6 +6,7 @@ from core import digest_tokens
 from core.models import DigestChoice, MenuItem, SignInCode, Subscriber, Venue
 
 from .digest_fixture import DigestTestCase
+from .page_parts import footer, links
 
 ADDRESS = "fan@example.com"
 
@@ -201,7 +202,7 @@ class PrivacyAndAdminTestCase(DigestTestCase):
 
     def test_footer_link(self):
         self.assertTrue(MenuItem.objects.filter(url="/digest", show_in_footer=True).exists())
-        self.assertContains(self.client.get("/privacy"), '<a href="/digest">Weekly email</a>')
+        self.assertIn(("/digest", "Weekly email"), links(footer(self.client.get("/privacy").content.decode())))
 
     def test_admin_lists_subscribers(self):
         Subscriber.objects.create(email=ADDRESS, confirmed_at=timezone.now(), paused=True)

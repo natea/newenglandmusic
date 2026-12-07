@@ -1,36 +1,20 @@
-<div id="calendar">
-  <table>
-    <tr>
-      <th>Sun</th>
-      <th>Mon</th>
-      <th>Tue</th>
-      <th>Wed</th>
-      <th>Thu</th>
-      <th>Fri</th>
-      <th>Sat</th>
-   </tr>
-
+{% comment %}
+  the rail's month calendar, from the home artboard: small caps day letters, days already past
+  faint, today on the accent, each day a link to its shows (on this page, or its month's page)
+{% endcomment %}
+<div id="calendar" class="flex flex-col gap-0.5 text-center">
+  <div class="flex" aria-hidden="true">
+    {% for letter in "SMTWTFS" %}<span class="grow basis-0 font-mono text-label/8 text-quiet">{{ letter }}</span>{% endfor %}
+  </div>
   {% for date in calendar_dates %}
-    {% if forloop.counter0|divisibleby:7 %}
-      {% if not forloop.first %}</tr>{% endif %}
-      {% if not forloop.last %}<tr>{% endif %}
-    {% endif %}
-
-    <td class="date{% if date.is_today %}-today{% elif date.is_current_page_month %}-this-month{% else %}-other-month{% endif %}"
-    >
-        {% comment %}
-          if current month, link to day which will be displayed in page i.e. link to #(date)
-          if not the current month, link to that day (which will be a separate page) + #(date)
-        {% endcomment %}
-
-        {% if date.date.date in all_event_dates %}
-          <a href="#{{ date.date|date:'mdy' }}">
-        {% else %}
-          <a href="/{{ date.date|date:'Y-m' }}/{{ geo_query }}#{{ date.date|date:'mdy' }}">
-        {% endif %}
-          {{ date.date.day }}</a>
-    </td>
+    {% if forloop.counter0|divisibleby:7 %}<div class="flex">{% endif %}
+    <span class="grow basis-0 date{% if date.is_today %}-today rounded-chip bg-accent font-bold text-on-accent{% elif not date.is_current_page_month %}-other-month text-faint{% elif date.is_past %}-this-month text-faint{% else %}-this-month{% endif %} font-mono text-label/8">
+      {% if date.date.date in all_event_dates %}
+        <a href="#{{ date.date|date:'mdy' }}" class="block hover:underline">{{ date.date.day }}</a>
+      {% else %}
+        <a href="/{{ date.date|date:'Y-m' }}/{{ geo_query }}#{{ date.date|date:'mdy' }}" class="block hover:underline">{{ date.date.day }}</a>
+      {% endif %}
+    </span>
+    {% if forloop.counter|divisibleby:7 %}</div>{% endif %}
   {% endfor %}
-
-</table>
 </div>

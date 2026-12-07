@@ -4,30 +4,30 @@
   end only fills in suggestions for the town and venue inputs
 {% endcomment %}
 {% if errors %}
-  <div class="digestErrors" role="alert">
+  <div class="digestErrors border-l-4 border-danger bg-surface px-4 py-3 text-detail font-medium text-danger" role="alert">
     {% for error in errors %}<p>{{ error }}</p>{% endfor %}
   </div>
 {% endif %}
 {% for typed, places in candidates %}
-  <div class="digestErrors">
-    <p>Which “{{ typed }}” do you mean?</p>
+  <div class="digestErrors border-l-4 border-ink bg-surface px-4 py-3 text-detail flex flex-wrap items-center gap-2">
+    <p class="w-full">Which “{{ typed }}” do you mean?</p>
     {% for place in places %}
-      <button type="submit" name="near_pick" value="{{ place }}">{{ place }}</button>
+      <button type="submit" name="near_pick" value="{{ place }}" class="rounded-pill border border-ink bg-ground px-3 py-1 text-sm font-medium hover:bg-accent">{{ place }}</button>
     {% endfor %}
   </div>
 {% endfor %}
-<div class="digestRow">
-  <span class="digestKey">Areas</span>
-  <span class="digestValue">
-    <label class="digestPill"><input type="checkbox" name="area" value="all" {% if "all" in ticked %}checked{% endif %}> All of New England</label>
+<div class="digestRow flex flex-col gap-2 border-t border-rule pt-4 sm:flex-row sm:gap-4">
+  <span class="digestKey label w-20 shrink-0 sm:pt-2.5">Areas</span>
+  <span class="digestValue flex min-w-0 flex-wrap items-center gap-2 text-detail">
+    <label class="digestPill mb-0 inline-flex cursor-pointer items-center gap-1.5 rounded-pill border border-rule px-3 py-1 text-sm font-medium has-[:checked]:border-ink"><input type="checkbox" name="area" value="all" {% if "all" in ticked %}checked{% endif %}> All of New England</label>
     {% for value, label in area_options %}
-      <label class="digestPill"><input type="checkbox" name="area" value="{{ value }}" {% if value in ticked %}checked{% endif %}> {{ label }}</label>
+      <label class="digestPill mb-0 inline-flex cursor-pointer items-center gap-1.5 rounded-pill border border-rule px-3 py-1 text-sm font-medium has-[:checked]:border-ink"><input type="checkbox" name="area" value="{{ value }}" {% if value in ticked %}checked{% endif %}> {{ label }}</label>
     {% endfor %}
   </span>
 </div>
-<div class="digestRow">
-  <span class="digestKey">Near</span>
-  <span class="digestValue">
+<div class="digestRow flex flex-col gap-2 border-t border-rule pt-4 sm:flex-row sm:gap-4">
+  <span class="digestKey label w-20 shrink-0 sm:pt-2.5">Near</span>
+  <span class="digestValue flex min-w-0 flex-wrap items-center gap-2 text-detail">
     within
     <select name="near_miles" aria-label="Miles">
       {% for miles in miles_options %}<option value="{{ miles }}" {% if miles == near_miles %}selected{% endif %}>{{ miles }} mi</option>{% endfor %}
@@ -35,25 +35,25 @@
     of <input type="text" name="near_q" value="{{ near_label }}" placeholder="ZIP code or town" size="16" maxlength="100" autocomplete="off">
   </span>
 </div>
-<div class="digestRow">
-  <span class="digestKey">Towns</span>
-  <span class="digestValue">
+<div class="digestRow flex flex-col gap-2 border-t border-rule pt-4 sm:flex-row sm:gap-4">
+  <span class="digestKey label w-20 shrink-0 sm:pt-2.5">Towns</span>
+  <span class="digestValue flex min-w-0 flex-wrap items-center gap-2 text-detail">
     {% for town in towns %}
       <input type="text" name="town" value="{{ town }}" placeholder="Town, ST" list="digest-towns" size="22" maxlength="200" autocomplete="off">
     {% endfor %}
     <datalist id="digest-towns"></datalist>
   </span>
 </div>
-<div class="digestRow">
-  <span class="digestKey">Venues</span>
-  <span class="digestValue">
+<div class="digestRow flex flex-col gap-2 border-t border-rule pt-4 sm:flex-row sm:gap-4">
+  <span class="digestKey label w-20 shrink-0 sm:pt-2.5">Venues</span>
+  <span class="digestValue flex min-w-0 flex-wrap items-center gap-2 text-detail">
     {% for venue in venues %}
       <input type="text" name="venue" value="{{ venue }}" placeholder="Venue name" list="digest-venues" size="30" maxlength="200" autocomplete="off">
     {% endfor %}
     <datalist id="digest-venues"></datalist>
   </span>
 </div>
-<p class="digestHint">A show is included if any choice matches. Up to 20 choices.</p>
+<p class="digestHint text-detail text-quiet">A show is included if any choice matches. Up to 20 choices.</p>
 <script>
   (function () {
     function fill(input, kind) {

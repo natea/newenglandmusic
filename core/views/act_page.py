@@ -1,7 +1,7 @@
 """
-the public page of a band (/bands/<slug>) or an artist (/artists/<slug>), set as a filed
-index card (add-band-pages): the name on a purple tab, the next show right under it, then
-members or bands, links, a photo, the bio and every upcoming show. a field the act has
+the public page of a band (/bands/<slug>) or an artist (/artists/<slug>) (add-band-pages,
+redesign-screens-with-tailwind): the photo, the name, its play buttons and the next show right
+under it, then every upcoming show and the bio, with members or bands and links beside them. a field the act has
 nothing for isn't drawn, and a page missing a photo, bio or links invites the act to send
 them.
 
@@ -17,6 +17,8 @@ from django.conf import settings
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
+from core.artist_matching import normalize
+from core.artist_previews import act_previews
 from core.event_actions import actions_html
 from core.geo_filters import new_england_q
 from core.link_hubs import hub_for
@@ -179,6 +181,8 @@ def act_page(request, act):
         "core/band.html",
         {
             "act": act,
+            # a show today is "Tonight"
+            "today": get_current_new_york_datetime(),
             "is_band": is_band,
             # for the act_page_viewed analytics event (core/js/analytics.js); nothing about the visitor
             "act_view": {"name": act.name, "kind": "band" if is_band else "artist", "has_upcoming_show": bool(shows)},
@@ -193,6 +197,8 @@ def act_page(request, act):
             "bands": [] if is_band else bands_of(act),
             "links": links_of(act),
             "bandcamp_player": bandcamp_player_of(act),
+            # the play buttons under the name, as the discovery deck's cards have them
+            "previews": act_previews([act.name]).get(normalize(act.name)),
             "link_hub": link_hub_of(act),
             "photo": photo_of(act, PHOTO_WIDTH),
             "wikipedia_title": wikipedia_title(act) if act.wikipedia_url else "",

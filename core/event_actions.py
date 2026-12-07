@@ -44,17 +44,11 @@ def distance_html(event, location):
     return f'<span class="event-distance">({format_miles(miles(location.point, (latitude, longitude)))})</span>'
 
 
-def actions_html(event, saved_ids, next_url, location=None, anchor=None):
-    """
-    the event's icon row, with the save bookmark filled when the visitor saved the show, and
-    how far away it is when the visitor has given a location (core/location.py). without
-    javascript the bookmark's post comes back to the anchor, "event-<id>" unless a page
-    gives each copy of a show its own (the discovery deck's cards)
-    """
+def link_icons(event):
+    """the row's four link icons: calendar file, google calendar, map, share"""
     pk = int(event.pk)
-    anchor = anchor or f"event-{pk}"
     parts = [
-        f'<div class="event-actions"><a href="/event/{pk}/ics" class="ical" title="Download to your calendar (.ics)">{ICAL}</a>',
+        f'<a href="/event/{pk}/ics" class="ical" title="Download to your calendar (.ics)">{ICAL}</a>',
         # /event/<id>/gcal redirects to google: building google's link for every event on
         # every page was slow (about 200ms a page in nyc noise)
         f'<a href="/event/{pk}/gcal" class="gcal" title="Add to Google Calendar">{GCAL}</a>',
@@ -70,17 +64,62 @@ def actions_html(event, saved_ids, next_url, location=None, anchor=None):
         f'<a href="/event/{pk}" class="share" data-event-title="{escape(event.title_and_artists)}" '
         f"onclick=\"return Share(this, '{pk}')\" title=\"Share\">{SHARE}</a>"
     )
+    return "".join(parts)
+
+
+def save_button(event, saved_ids, next_url, anchor=None):
+    """
+    the save bookmark, filled when the visitor saved the show. a form, so saving works without
+    javascript (core/js/saved_shows.js saves in place); the post comes back to the anchor,
+    "event-<id>" unless a page gives each copy of a show its own (the discovery deck's cards)
+    """
+    pk = int(event.pk)
+    anchor = anchor or f"event-{pk}"
     is_saved = pk in saved_ids
-    # a form, so saving works without javascript; core/js/saved_shows.js saves in place
-    parts.append(
+    return (
         f'<form class="save-form" method="post" action="/saved/toggle/{pk}">'
         f'<input type="hidden" name="next" value="{escape(next_url)}#{escape(anchor)}">'
         f'<button type="submit" class="save{" is-saved" if is_saved else ""}" data-event-id="{pk}" '
         f'aria-pressed="{"true" if is_saved else "false"}" title="{save_label(is_saved)}">{SAVE}</button></form>'
     )
-    parts.append(f"{distance_html(event, location)}</div>")
-    return mark_safe("".join(parts))
+
+
+def actions_html(event, saved_ids, next_url, location=None, anchor=None):
+    """
+    the event's icons and bookmark in one row, with how far away it is when the visitor has
+    given a location (core/location.py): the event page, band pages and the discovery deck
+    """
+    return mark_safe(
+        f'<div class="event-actions">{link_icons(event)}{save_button(event, saved_ids, next_url, anchor)}'
+        f"{distance_html(event, location)}</div>"
+    )
+
+
+# a listing row's three places (core/templates/core/event.html, redesign-screens-with-tailwind):
+# the icons on a quiet line under the show, the bookmark at the row's end after the price, and
+# the distance in the venue's line, as the home artboard draws them
+ICONS, SAVE_SLOT, DISTANCE = "<!--event-icons-->", "<!--event-save-->", "<!--event-distance-->"
+
+
+def distance_text(event, location):
+    """ " · 4.6 mi" for the venue's line, or "" without a location or a located venue"""
+    venue = event.venue
+    if location is None or venue is None or event.venue_override:
+        return ""
+    latitude, longitude = venue.exact_location
+    if latitude is None or longitude is None:
+        return ""
+    # "4.6 mi", as the home artboard writes it in the venue's line: "away" goes without saying there
+    away = format_miles(miles(location.point, (latitude, longitude))).removesuffix(" away")
+    return f'<span class="event-distance"> · {away}</span>'
 
 
 def with_actions(baked_html, event, saved_ids, next_url, location=None, anchor=None):
+    if ICONS in baked_html:
+        return (
+            baked_html.replace(ICONS, f'<div class="event-actions">{link_icons(event)}</div>', 1)
+            .replace(SAVE_SLOT, save_button(event, saved_ids, next_url, anchor), 1)
+            .replace(DISTANCE, distance_text(event, location), 1)
+        )
+    # a row stored before the redesign, until resave_all_events re-renders it
     return baked_html.replace(PLACEHOLDER, actions_html(event, saved_ids, next_url, location, anchor), 1)

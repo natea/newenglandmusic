@@ -47,8 +47,8 @@ INSTALLED_APPS = [
     "core",
     # https://github.com/jazzband/django-tinymce/
     "tinymce",
-    # https://github.com/jrief/django-sass-processor
-    "sass_processor",
+    # https://github.com/django-commons/django-tailwind-cli: tailwind's standalone program, no node.js
+    "django_tailwind_cli",
     # https://github.com/lazybird/django-solo
     "solo",
     # https://github.com/django-ordered-model/django-ordered-model
@@ -73,7 +73,6 @@ MIDDLEWARE = [
 STATICFILES_FINDERS = [
     "django.contrib.staticfiles.finders.FileSystemFinder",
     "django.contrib.staticfiles.finders.AppDirectoriesFinder",
-    "sass_processor.finders.CssFinder",
 ]
 
 ROOT_URLCONF = "nycnoise.urls"
@@ -172,8 +171,14 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 CORE_FOLDER = BASE_DIR.parent
 WHITENOISE_ROOT = BASE_DIR / "staticroot"
-SASS_PROCESSOR_ROOT = CORE_FOLDER / "core/static/"
 STATICFILES_DIRS = [CORE_FOLDER / "core/static/core"]
+
+# the stylesheet: styles/site.css (outside the static folders, so collectstatic never copies its
+# @import of tailwind) built by `manage.py tailwind build` into core/static/core/css/site.css,
+# which isn't committed. the version is pinned, so a build never picks up a release by itself
+TAILWIND_CLI_VERSION = "4.3.5"
+TAILWIND_CLI_SRC_CSS = BASE_DIR.parent / "styles/site.css"
+TAILWIND_CLI_DIST_CSS = "css/site.css"
 
 # https://stackoverflow.com/a/76117900
 # overridden in test.py

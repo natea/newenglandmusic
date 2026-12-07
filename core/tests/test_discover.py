@@ -8,6 +8,7 @@ from core.models import Artist, Band, EventPerformer, MenuItem
 from core.saved_shows import COOKIE_NAME, format_saved
 from core.tests.apple_music_fixture import SWITCHED_ON as APPLE_ON
 from core.tests.geo_fixture import load_geo_fixture
+from core.tests.page_parts import footer, header, links
 from core.tests.discover_fixture import apple, days, show, spotify, venue, youtube
 from core.tests.spotify_fixture import CREDENTIALS as SPOTIFY_ON
 from core.tests.youtube_fixture import SWITCHED_ON as YOUTUBE_ON
@@ -15,6 +16,7 @@ from django.apps import apps as django_apps
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
+from lxml import html as lxml_html
 
 
 class DiscoverTestCase(TestCase):
@@ -378,11 +380,11 @@ class WithoutJavaScriptTestCase(DiscoverTestCase):
 
 
 class MenuTestCase(TestCase):
-    def test_the_link_is_in_the_header_and_the_footer(self):
+    def test_the_link_is_in_the_footer(self):
+        # the header has its four links only (site-layout); the editors' menu items are in the footer
         html = self.client.get("/").content.decode()
-        header, footer = html.split('id="footer"') if 'id="footer"' in html else html.split("id='footer'")
-        self.assertIn('<a href="/discover">Discover bands</a>', header)
-        self.assertIn('<a href="/discover">Discover bands</a>', footer)
+        self.assertIn(("/discover", "Discover bands"), links(footer(html)))
+        self.assertNotIn("/discover", [href for href, _ in links(header(html))])
         item = MenuItem.objects.get(url="/discover")
         self.assertTrue(item.show_in_header and item.show_in_footer)
 
@@ -399,18 +401,16 @@ class MenuTestCase(TestCase):
 class SiteHeaderTestCase(TestCase):
     def parts(self, path):
         html = self.client.get(path).content.decode()
-        header = re.search(r"<div class='header'>.*?id='burgerMenuContents'>.*?</div>", html, re.S).group(0)
-        footer = re.search(r"<div id='footer'>.*?</div>", html, re.S).group(0)
-        return [re.sub(r"\s+", " ", part) for part in (header, footer)]
+        return [re.sub(r"\s+", " ", lxml_html.tostring(part, encoding="unicode")) for part in (header(html), footer(html))]
 
     def test_the_masthead_search_and_menus_are_the_home_pages(self):
         home, discover = self.parts("/"), self.parts("/discover")
-        self.assertIn("Saved shows", home[0])
-        self.assertIn("Discover bands", home[0])
+        self.assertIn("saved-link", home[0])
         self.assertIn("site-search", home[0])
+        self.assertIn("Discover bands", home[1])
         self.assertEqual(home, discover)
         # and the page has no header of its own
-        self.assertEqual(self.client.get("/discover").content.decode().count("<header"), 0)
+        self.assertEqual(self.client.get("/discover").content.decode().count("<header"), 1)
 
 
 class CardButtonsTestCase(DiscoverTestCase):
@@ -423,3 +423,40 @@ class CardButtonsTestCase(DiscoverTestCase):
         self.assertIn('href="#icon-apple-music"', html)
         self.assertNotIn('class="youtube-play"', html)
         self.assertNotIn('class="spotify-play"', html)
+
+
+class YourPicksTestCase(DiscoverTestCase):
+    """"Your picks", from the paper artboard "Discover bands" (redesign-screens-with-tailwind)"""
+
+    def test_the_saved_shows_to_come_soonest_first(self):
+        later, sooner = show(self.belly, days(9), self.lupo), show(self.anjimile, days(2), self.lupo)
+        past = show(self.belly, days(-3), self.lupo)
+        self.client.cookies[COOKIE_NAME] = format_saved([later.pk, past.pk, sooner.pk])
+        response = self.page()
+        self.assertEqual([e.pk for e in response.context["picks"]], [sooner.pk, later.pk])
+        html = response.content.decode()
+        self.assertIn('data-count="2">2 shows saved</p>', html)
+        self.assertLess(html.index(f'<li data-event-id="{sooner.pk}" data-start'), html.index(f'<li data-event-id="{later.pk}" data-start'))
+        self.assertIn('class="picks-empty py-3.5 text-sm/5 text-quiet" hidden>', html)
+        self.assertIn('href="/saved"', html)
+
+    def test_only_five_listed(self):
+        events = [show(self.belly, days(n + 1), self.lupo) for n in range(7)]
+        self.client.cookies[COOKIE_NAME] = format_saved([e.pk for e in events])
+        response = self.page()
+        self.assertEqual(len(response.context["picks"]), 5)
+        self.assertContains(response, "7 shows saved")
+
+    def test_nothing_saved(self):
+        show(self.belly, days(3), self.lupo)
+        html = self.page().content.decode()
+        self.assertIn("0 shows saved", html)
+        self.assertIn('class="picks-empty py-3.5 text-sm/5 text-quiet">Nothing saved yet.', html)
+
+    def test_the_intro_counts_the_deck(self):
+        show(self.belly, days(3), self.lupo)
+        show(self.anjimile, days(4), self.lupo)
+        html = self.page().content.decode()
+        self.assertRegex(html, r'<p class="deck-count[^"]*">2 acts</p>')
+        self.assertIn(">Discover bands</h1>", html)
+        self.assertIn("deck-keys", html)

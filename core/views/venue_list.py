@@ -10,13 +10,18 @@ from collections import Counter, defaultdict
 from urllib.parse import parse_qsl, urlencode
 
 from django.conf import settings
+from django.db.models import Count
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 
 from core.geo_filters import CookieAction, apply_cookie_action, geo_filter_context, geo_filter_for_request, new_england_q
-from core.models import Venue
+from core.location import location_from_request
+from core.models import Event, Venue
 from core.opengraph import get_meta
+from core.utils_datemath import beginning_of_day, get_current_new_york_datetime
 from core.views.act_index import LETTERS, letter_of, sort_name
+from core.views.index import count_place
+from core.views.venue_page import distance_from
 
 
 def genre_choices(venues):
@@ -45,6 +50,13 @@ def extras_of(genre, open_booking):
     return [(name, value) for name, value in (("genre", genre), ("open_booking", "1" if open_booking else "")) if value]
 
 
+def upcoming_counts(venues):
+    """{venue pk: number of upcoming approved shows}, in one query, for each row's show link"""
+    today = beginning_of_day(get_current_new_york_datetime())
+    rows = Event.objects.filter(venue__in=venues, starttime__gte=today).values("venue").annotate(n=Count("pk"))
+    return {row["venue"]: row["n"] for row in rows}
+
+
 def venue_list(request):
     geo_filter, cookie_action = geo_filter_for_request(request)
     every = list(Venue.objects.filter(new_england_q()).exclude(is_active=False).exclude(slug=None))
@@ -66,8 +78,12 @@ def venue_list(request):
     venues = [v for v in venues if not genre or books_genre(v, genre)]
     venues.sort(key=lambda v: sort_name(v.name).casefold())
 
+    location = location_from_request(request)
+    upcoming = upcoming_counts(venues)
     groups = {letter: [] for letter in LETTERS}
     for venue in venues:
+        venue.upcoming = upcoming.get(venue.pk, 0)
+        venue.distance = distance_from(venue, location)
         venue.room = " · ".join(bit for bit in (venue.venue_type, venue.get_size_display().split(" (")[0] if venue.size else "") if bit)
         named = [g for g in venue.genres if g.strip().casefold() != "all"]
         venue.genre_line = ", ".join(named) if named else ("Any genre" if venue.genres else "")
@@ -84,6 +100,8 @@ def venue_list(request):
             "groups": [(letter, entries) for letter, entries in groups.items() if entries],
             "rail": [(letter, bool(entries)) for letter, entries in groups.items()],
             "count": len(venues),
+            # "near Medford", "in Greater Boston" or "across New England", as the home page says it
+            "count_place": count_place(geo_filter, location),
             "genres": genres,
             "genre": genre,
             "open_booking": open_booking,

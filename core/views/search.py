@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db.models import F, Q
 from django.http import JsonResponse
@@ -73,6 +75,8 @@ def search(request):
             "groups": [(group, matches) for group, matches in groups if matches],
             # a show in another year carries its year
             "this_year": str(today.year),
+            # an act's next show within a week is on the accent
+            "week_ahead": today + timedelta(days=7),
             "results_pages": results_pages,
             "upcoming_shows": upcoming_shows,
             "past_shows": past_shows,

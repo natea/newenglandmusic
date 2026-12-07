@@ -1,8 +1,11 @@
-{# one entry in the back-of-book index (act_index.html, search.html): the name, its kind and town, a dotted leader and its next show as the page reference #}
+{% comment %}
+  one entry in the a–z index (act_index.html) and the search results (search.html), from "Bands —
+  listing": the name, its kind and town, and its next show at the right, on the accent when it's
+  within the week (soon_before, which the index gives) and in link blue otherwise
+{% endcomment %}
 {% load search_marks %}
-<li class="index-entry">
-  <a class="index-name" href="{{ url }}">{% if query %}{{ name|marked:query }}{% else %}{{ name }}{% endif %}</a>
-  {# kind and town are separate pieces: on a tight line the town drops whole rather than being cut #}
-  <span class="index-detail"><span>{% if kind %}<span>{{ kind }}</span>{% endif %}{% if place %}<span>{% if kind %},&nbsp;{% endif %}{{ place }}</span>{% endif %}</span></span>
-  {% if when %}<time class="index-next" datetime="{{ when|date:'c' }}">{% if when|date:'Y' == this_year %}{{ when|date:'M j' }}{% else %}{{ when|date:'M j, Y' }}{% endif %}</time>{% endif %}
+<li class="index-entry flex break-inside-avoid flex-wrap items-baseline gap-x-2.5 border-b border-rule py-3.25">
+  <span class="min-w-0 wrap-anywhere text-[17px]/6 font-semibold text-ink [&>a:hover]:underline"><a class="index-name" href="{{ url }}">{% if query %}{{ name|marked:query }}{% else %}{{ name }}{% endif %}</a></span>
+  <span class="index-detail min-w-0 grow basis-0 text-sm/6 text-quiet">{% if kind %}{{ kind }}{% endif %}{% if kind and place %} · {% endif %}{% if place %}{{ place }}{% endif %}</span>
+  {% if when %}<span class="shrink-0 text-sm/6 {% if soon_before and when < soon_before %}bg-accent px-2 font-semibold text-on-accent{% else %}font-medium text-link{% endif %}"><time class="index-next" datetime="{{ when|date:'c' }}">{% if when|date:'Y' == this_year %}{{ when|date:'D, M j' }}{% else %}{{ when|date:'M j, Y' }}{% endif %}</time></span>{% endif %}
 </li>

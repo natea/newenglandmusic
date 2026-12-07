@@ -1,11 +1,12 @@
-{% extends 'core/base.html' %}
-
-{% block content %}
-  <div id='maincontent' class='static_page digestPage'>
-    <h1 class="digestTab">Check your email</h1>
-    <div class="digestCard">
-      <p>{% if email %}If {{ email }} can get the weekly email, we sent a link to it.{% else %}If that address can get the weekly email, we sent a link to it.{% endif %}</p>
-      <p>Press Confirm there. The link lasts 7 days. If nothing comes, look in your spam folder.</p>
-    </div>
+{% extends 'core/text_page.html' %}
+{% block crumbs %}<li aria-hidden="true" class="text-quiet">/</li><li><a href="{% url 'digest_signup' %}" class="link">Weekly email</a></li>{% endblock crumbs %}
+{% block crumb %}Check your email{% endblock crumb %}
+{% block page_title %}Check your email{% endblock page_title %}
+{% block page_body %}
+<div class="digestPage flex flex-col gap-6">
+  <div class="digestCard form-site flex flex-col gap-4 text-base">
+    <p>{% if email %}If {{ email }} can get the weekly email, we sent a link to it.{% else %}If that address can get the weekly email, we sent a link to it.{% endif %}</p>
+    <p class="text-quiet">Press Confirm there. The link lasts 7 days. If nothing comes, look in your spam folder.</p>
   </div>
-{% endblock %}
+</div>
+{% endblock page_body %}

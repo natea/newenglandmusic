@@ -61,7 +61,7 @@ Keep it only in the host's settings, never in git. Changing it logs everyone out
 
 **Build** (`bin/build.sh`):
 - installs `requirements.txt`
-- compiles the SCSS and collects the static files
+- builds the stylesheet with `manage.py tailwind build` (Tailwind's standalone program, which `django-tailwind-cli` fetches at the version pinned in `TAILWIND_CLI_VERSION`; no Node.js) and collects the static files
 
 **Migrations** run at the end of the build (Render's free plan has no pre-deploy command), so a failed migration fails the build and the new code isn't deployed. On a paid plan they can move to `preDeployCommand` in `render.yaml`.
 

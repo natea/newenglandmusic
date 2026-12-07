@@ -1,10 +1,28 @@
 """the venue list at /venues and each venue's artist view (add-venue-list)"""
 
+import datetime
+import re
+
 from django.test import TestCase, override_settings
+from django.urls import path
+from django.utils import timezone
 
 from core.geo_filters import COOKIE_NAME
-from core.models import MenuItem, Venue
+from core.models import Event, MenuItem, Venue
 from core.tests.geo_fixture import load_geo_fixture
+from nycnoise.urls import urlpatterns as site_urlpatterns
+
+
+def facts(html):
+    """{label: value html} from a fact table, whatever classes it's drawn with"""
+    pairs = re.findall(r"<dt[^>]*>(.*?)</dt>\s*<dd[^>]*>(.*?)</dd>", html, re.S)
+    return {dt.strip(): dd.strip() for dt, dd in pairs}
+
+
+def entry(html, name):
+    """the html of the list's row for the venue with this name"""
+    rows = re.findall(r'<li class="venue-entry.*?</li>', html, re.S)
+    return next(row for row in rows if f">{name}</a>" in row)
 
 
 def venue(name, town="Boston", state="MA", **fields):
@@ -48,11 +66,14 @@ class TheListTestCase(VenueListTestCase):
     def test_a_sparse_venue(self):
         venue("The Shed", town="Brattleboro", state="VT")
         html = self.get("/venues").content.decode()
-        self.assertIn('<span class="venue-entry-detail">Brattleboro, VT</span>', html)
+        self.assertRegex(entry(html, "The Shed"), r'<span class="venue-entry-detail[^"]*">Brattleboro, VT</span>')
+        self.assertNotIn("venue-entry-genres", entry(html, "The Shed"))
 
     def test_a_full_entry(self):
         venue("O'Brien's", neighborhood="Allston", venue_type="Bar", size=Venue.Size.SMALL, genres=["Rock", "Punk"])
-        self.assertContains(self.get("/venues"), '<span class="venue-entry-detail">Boston (Allston), MA · Bar · Small · Rock, Punk</span>')
+        row = entry(self.get("/venues").content.decode(), "O&#x27;Brien&#x27;s")
+        self.assertRegex(row, r'<span class="venue-entry-detail[^"]*">Bar · Small · Boston \(Allston\), MA</span>')
+        self.assertRegex(row, r'<span class="venue-entry-genres[^"]*">Rock, Punk</span>')
 
     def test_trailing_slash(self):
         self.assertRedirects(self.client.get("/venues/"), "/venues", status_code=301, fetch_redirect_response=False)
@@ -110,7 +131,7 @@ class PlaceAndGenreTestCase(VenueListTestCase):
 
     def test_show_all_keeps_the_other_filters(self):
         html = self.get("/venues?state=vermont&genre=Jazz").content.decode()
-        self.assertIn('href="/venues?clear=1&amp;genre=Jazz">show all</a>', html)
+        self.assertIn('href="/venues?clear=1&amp;genre=Jazz"', html)
         response = self.get("/venues?clear=1&genre=Jazz")
         self.assertEqual(self.names(response), ["Anything Goes", "Green Mountain Jazz", "Jazz Spot"])
 
@@ -151,10 +172,17 @@ class OpenBookingsTestCase(VenueListTestCase):
     def test_booking_type_shown(self):
         self.assertContains(self.get("/venues?open_booking=1"), '<span class="venue-entry-booking">Submit an Artist</span>')
 
+    def test_open_booking_tag(self):
+        # the tag on the accent marks every venue that takes open bookings, filtered or not
+        html = self.get("/venues").content.decode()
+        self.assertIn(">Open booking</span>", entry(html, "Takes Them"))
+        self.assertNotIn(">Open booking</span>", entry(html, "Doesnt"))
+        self.assertNotIn(">Open booking</span>", entry(html, "Unknown"))
+
     def test_fan_filters_alone(self):
         html = self.get("/venues").content.decode()
         self.assertIn('href="/venues/takes-them"', html)
-        self.assertNotIn("/booking", html.split('class="venue-entries"')[1])
+        self.assertNotIn("/booking", html.split('class="venue-entries')[1])
         self.assertIn("For artists", html)
         self.assertIn('name="open_booking"', html)
 
@@ -195,10 +223,11 @@ class ArtistViewTestCase(VenueListTestCase):
 
     def test_switching_views(self):
         html = self.client.get("/venues/obriens").content.decode()
-        self.assertIn('<a href="/venues/obriens/booking">For artists</a>', html)
+        self.assertRegex(html, r'<a href="/venues/obriens/booking" class="[^"]*">For artists</a>')
+        self.assertRegex(html, r'<a href="/venues/obriens" aria-current="page" class="[^"]*">Shows</a>')
         html = self.view(self.obriens).content.decode()
-        self.assertIn('<a href="/venues/obriens/booking" aria-current="page">For artists</a>', html)
-        self.assertIn('<a href="/venues/obriens">For fans</a>', html)
+        self.assertRegex(html, r'<a href="/venues/obriens/booking" aria-current="page" class="[^"]*">For artists</a>')
+        self.assertRegex(html, r'<a href="/venues/obriens" class="[^"]*">Shows</a>')
 
     def test_inactive_or_unknown_venue(self):
         Venue.objects.filter(pk=self.obriens.pk).update(is_active=False)
@@ -208,38 +237,39 @@ class ArtistViewTestCase(VenueListTestCase):
     def test_open_booking_with_a_link_and_notes(self):
         html = self.view(self.obriens).content.decode()
         self.assertIn("Takes open bookings", html)
-        self.assertIn("<b>Submit an Artist</b><span class=\"venue-booking-meaning\">Send them your act and they&#x27;ll place you on a bill.</span>", html)
-        self.assertIn('<dt>How to apply</dt><dd><a href="https://obriens.example/book"', html)
-        self.assertIn("Email the booker with links.", html)
-        self.assertIn("<dt>Open mic</dt><dd>No</dd>", html)
-        self.assertIn("<dt>Books</dt><dd>Rock</dd>", html)
+        fields = facts(html)
+        self.assertRegex(fields["Booking"], r'<b[^>]*>Submit an Artist</b><span class="venue-booking-meaning[^"]*">Send them your act and they&#x27;ll place you on a bill.</span>')
+        self.assertIn('href="https://obriens.example/book"', fields["How to apply"])
+        self.assertIn("Email the booker with links.", fields["Notes"])
+        self.assertEqual(fields["Open mic"], "No")
+        self.assertEqual(fields["Books"], "Rock")
 
     def test_falls_back_to_the_website(self):
         Venue.objects.filter(pk=self.obriens.pk).update(booking_url="")
-        self.assertContains(self.view(self.obriens), '<dt>How to apply</dt><dd><a href="https://obriens.example"')
+        self.assertIn('href="https://obriens.example"', facts(self.view(self.obriens).content.decode())["How to apply"])
 
     def test_not_known(self):
         v = venue("Mystery Room", booking_type=Venue.BookingType.UNKNOWN, genres=["Rock"])
         html = self.view(v).content.decode()
         self.assertIn("Not known", html)
-        self.assertNotIn("<dt>Booking</dt>", html)
+        self.assertNotIn("Booking", facts(html))
 
     def test_closed_booking(self):
         v = venue("Locals Bar", open_booking=False, booking_type=Venue.BookingType.LOCALS_ONLY, booking_notes="Locals only, sorry.")
         html = self.view(v).content.decode()
         self.assertIn("Doesn&#x27;t take open bookings", html)
-        self.assertIn("<b>Locals Only</b>", html)
+        self.assertRegex(facts(html)["Booking"], r"<b[^>]*>Locals Only</b>")
         self.assertIn("Locals only, sorry.", html)
 
     def test_nothing_known(self):
         v = venue("Blank Slate")
         html = self.view(v).content.decode()
         self.assertIn("No booking details are known yet.", html)
-        self.assertNotIn("<dt>", html)
+        self.assertNotIn("<dt", html)
 
     def test_nothing_known_with_a_website(self):
         v = venue("Blank Site", website="https://blank.example")
-        self.assertContains(self.view(v), 'Try <a href="https://blank.example"')
+        self.assertContains(self.view(v), 'Try <a class="link" href="https://blank.example"')
 
     def test_fan_page_leaves_booking_to_the_artist_view(self):
         html = self.client.get("/venues/obriens").content.decode()
@@ -267,6 +297,78 @@ class ArtistViewTestCase(VenueListTestCase):
         self.assertEqual(self.client.get("/venues/booking").status_code, 200)
         self.assertEqual(self.client.get("/venues/booking/booking").status_code, 200)
         self.assertEqual(self.client.get("/venues").status_code, 200)
+
+
+def at(days, hour=19):
+    return (timezone.now() + datetime.timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0)
+
+
+class RedesignedListTestCase(VenueListTestCase):
+    """the list from the paper artboard "Venues — listing" (redesign-screens-with-tailwind)"""
+
+    def test_upcoming_show_link(self):
+        obriens = venue("O'Brien's")
+        quiet = venue("Quiet Room")
+        for days in (1, 2):
+            Event.all_objects.create(title=f"Band {days}", venue=obriens, starttime=at(days))
+        # past and unapproved shows aren't counted
+        Event.all_objects.create(title="Old", venue=obriens, starttime=at(-3))
+        Event.all_objects.create(title="Hidden", venue=obriens, starttime=at(3), is_approved=False)
+        html = self.get("/venues").content.decode()
+        self.assertRegex(entry(html, "O&#x27;Brien&#x27;s"), r'<a class="venue-entry-shows [^"]*" href="/venues/obriens#the-bill">2 upcoming shows</a>')
+        self.assertIn("No shows listed", entry(html, "Quiet Room"))
+        self.assertNotIn("#the-bill", entry(html, "Quiet Room"))
+        self.assertEqual(quiet.slug, "quiet-room")
+
+    def test_heading_says_where(self):
+        self.assertRegex(self.get("/venues").content.decode(), r'<h1 id="venues-name"[^>]*>Venues across New England</h1>')
+        self.assertRegex(self.get("/venues?state=vermont").content.decode(), r'<h1 id="venues-name"[^>]*>Venues in Vermont</h1>')
+
+    def test_count_line(self):
+        venue("One")
+        venue("Two", open_booking=True)
+        self.assertContains(self.get("/venues"), "2 venues</span> · A–Z")
+        self.assertContains(self.get("/venues?open_booking=1"), "1 venue</span> that take open bookings · A–Z")
+
+    def test_breadcrumbs(self):
+        html = self.get("/venues").content.decode()
+        crumbs = re.search(r'<nav aria-label="Breadcrumb".*?</nav>', html, re.S).group(0)
+        self.assertIn('<a href="/" class="link">Home</a>', crumbs)
+        self.assertIn('<li aria-current="page">Venues</li>', crumbs)
+
+    def test_no_map_panel(self):
+        html = self.get("/venues").content.decode()
+        self.assertNotIn("maplibre", html.lower())
+        self.assertNotRegex(html, r'id="map[-"]')
+
+
+def suggest_venue(request):
+    """a stand-in for add-venue-suggestions' page, for the call-out test"""
+
+
+urlpatterns_with_suggestions = [path("venues/suggest", suggest_venue, name="suggest_venue"), *site_urlpatterns]
+
+
+class MissingAVenueTestCase(VenueListTestCase):
+    """the "Missing a venue?" call-out, shown only while the suggestion page's url resolves"""
+
+    def test_without_the_suggestion_page(self):
+        html = self.get("/venues").content.decode()
+        self.assertNotIn("Missing a venue?", html)
+        self.assertNotIn("venue-suggest", html)
+
+    @override_settings(ROOT_URLCONF=__name__)
+    def test_with_the_suggestion_page(self):
+        html = self.get("/venues").content.decode()
+        callout = re.search(r'<aside class="venue-suggest.*?</aside>', html, re.S).group(0)
+        self.assertIn("Missing a venue?", callout)
+        self.assertRegex(callout, r'<a class="link[^"]*" href="/venues/suggest">Suggest a venue')
+        # at the foot of the rail, after its filters
+        self.assertLess(html.index('class="venue-list-artists'), html.index('class="venue-suggest'))
+
+
+# the test urlconf: the site's own, with the suggestion page added
+urlpatterns = urlpatterns_with_suggestions
 
 
 class SingularAddressTestCase(TestCase):

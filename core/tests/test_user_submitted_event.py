@@ -2,6 +2,7 @@ import uuid
 from http import HTTPStatus
 
 from core.models import Event, Venue
+from core.tests.page_parts import one, text
 from core.views.event_submission import UserSubmittedEventForm
 from django.test import TestCase
 from django.urls import reverse
@@ -18,7 +19,7 @@ class UserSubmittedEventTestCase(TestCase):
         response = self.client.get(self.endpoint)
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertContains(response, "<h1>submit event</h1>", html=True)
+        self.assertEqual(text(one(response.content.decode(), "h1")), "Submit a show")
 
     def test_post_success(self):
         form = UserSubmittedEventForm(

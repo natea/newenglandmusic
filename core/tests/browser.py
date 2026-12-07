@@ -3,10 +3,13 @@ a base for tests in a real browser (playwright's headless chromium) against djan
 test server. every request that isn't to the test server is aborted and remembered in
 self.blocked, so the suite stays offline.
 
-needs `python -m playwright install chromium` once (ci does it).
+needs `python -m playwright install chromium` once (ci does it), and the built stylesheet, which
+the test runner builds when tailwind's program is there (core/test_runner.py); without either
+program and stylesheet these tests are skipped, naming the command to run.
 """
 
-from unittest import mock
+import os
+from unittest import SkipTest, mock
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from playwright.sync_api import Error as PlaywrightError
@@ -16,6 +19,9 @@ from playwright.sync_api import sync_playwright
 class BrowserTestCase(StaticLiveServerTestCase):
     @classmethod
     def setUpClass(cls):
+        reason = os.environ.get("STYLESHEET_UNAVAILABLE")
+        if reason:
+            raise SkipTest(reason)
         # playwright's sync api runs an event loop, which django's orm refuses without this
         cls.async_unsafe = mock.patch.dict("os.environ", {"DJANGO_ALLOW_ASYNC_UNSAFE": "true"})
         cls.async_unsafe.start()

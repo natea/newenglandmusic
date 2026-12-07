@@ -1,21 +1,24 @@
 """
-an event's own page at /event/<id> (add-event-pages): an index card like the band pages, with
-the date on the tab, the headliner and openers linked to their pages, the venue's facts, the
-ticket and venue links, the description and the play buttons. it used to redirect into the
-month's listing; the share preview's title and description are the same as before.
+an event's own page at /event/<id> (add-event-pages), from the paper artboard "Event — page"
+(redesign-screens-with-tailwind): breadcrumbs through the venue, the date and time, the
+headliner large with "Tonight" when it is, the openers linked to their pages, a bar of
+tickets, save, the venue's page and the calendar and share links, the play buttons, the
+description, the facts, and the venue's next shows. it used to redirect into the month's
+listing; the share preview's title and description are the same as before.
 """
 
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.conf import settings
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.template.defaultfilters import date as django_date_format
 
 from core.artist_previews import event_artist_previews
-from core.event_actions import actions_html
-from core.event_performers import linked_billing
+from core.event_actions import save_label
+from core.event_performers import lineup, linked_billing
 from core.geo_filters import NEW_ENGLAND_STATES
-from core.location import location_from_request
+from core.location import format_miles, location_from_request, miles
 from core.models import Event
 from core.opengraph import get_meta
 from core.saved_shows import COOKIE_NAME, parse_saved
@@ -59,14 +62,57 @@ def venue_page_url(venue):
     return venue.get_absolute_url()
 
 
+# how many of the venue's next shows the page lists
+NEXT_AT_VENUE = 3
+
+
+def next_at_venue(event, today):
+    """(the venue's next few approved shows after this one, how many it has to come in all)"""
+    if event.venue is None or event.venue_override:
+        return [], 0
+    upcoming = Event.objects.filter(venue=event.venue, starttime__gte=today).exclude(pk=event.pk)
+    shows = list(upcoming.filter(starttime__gte=event.starttime).order_by("starttime", "pk")[:NEXT_AT_VENUE])
+    return shows, upcoming.count()
+
+
+def distance(event, location):
+    """"4.6 mi from Medford", or "" without the visitor's location or a located venue"""
+    venue = event.venue
+    if location is None or venue is None or event.venue_override:
+        return ""
+    latitude, longitude = venue.exact_location
+    if latitude is None or longitude is None:
+        return ""
+    away = format_miles(miles(location.point, (latitude, longitude)))
+    return away.replace(" away", f" from {location.label.split(',')[0]}")
+
+
+def listing_host(event):
+    """the site the listing came from, "obrienspubboston.com", from the show's own page"""
+    host = urlsplit((event.hyperlink or "").strip()).netloc.lower()
+    return host.removeprefix("www.")
+
+
 def event_page(request, event_id):
     # Event.objects holds approved events only, so an unapproved one is a 404
     event = get_object_or_404(Event.objects.select_related("venue"), pk=event_id)
     title_line, headliner, openers = linked_billing(event)
+    lineup_label, acts = lineup(event)
     saved = set(parse_saved(request.COOKIES.get(COOKIE_NAME)))
     # a show is past from the day after it, in new york: tonight's is still on
-    is_past = event.starttime < beginning_of_day(get_current_new_york_datetime())
+    today = beginning_of_day(get_current_new_york_datetime())
+    is_past = event.starttime < today
     venue = event.venue
+    venue_url = venue_page_url(venue) if not event.venue_override else ""
+    location = location_from_request(request)
+    next_shows, venue_show_count = next_at_venue(event, today)
+    when = event.starttime.astimezone(NYCTZ)
+    # home, then the venues and the venue when it has a page, then this show
+    breadcrumbs = [("Home", "/")]
+    if venue_url:
+        breadcrumbs += [("Venues", reverse("venue_list")), (venue.name, venue_url)]
+    name = "".join(text for text, _ in headliner) or event.title_and_artists
+    breadcrumbs.append((f"{name}, {when:%b} {when.day}", None))
     description = " · ".join(
         bit for bit in (
             event.title_and_artists,
@@ -80,11 +126,21 @@ def event_page(request, event_id):
         {
             "event": event,
             "venue": venue,
-            "venue_url": venue_page_url(venue),
+            "venue_url": venue_url,
+            "breadcrumbs": breadcrumbs,
+            "is_tonight": when.date() == today.date(),
+            "is_saved": event.pk in saved,
+            "save_label": save_label(event.pk in saved),
+            "distance": distance(event, location),
+            "maps_link": venue.google_maps_link if venue and not event.venue_override else "",
+            "listing_host": listing_host(event),
+            "next_shows": next_shows,
+            "venue_show_count": venue_show_count,
             "title_line": title_line,
             "headliner": headliner,
             "openers": openers,
-            "actions": actions_html(event, saved, request.path, location_from_request(request)),
+            "lineup_label": lineup_label,
+            "acts": acts,
             "links": outbound_links(event),
             "artist_previews": event_artist_previews(event),
             "is_past": is_past,

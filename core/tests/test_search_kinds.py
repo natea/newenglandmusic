@@ -1,8 +1,19 @@
 from datetime import timedelta
 
 from core.models import Artist, Band, Event, EventPerformer, Venue
+from core.tests.page_parts import header, links, one, select, text
 from django.test import TestCase
 from django.utils import timezone
+
+
+def names(html):
+    """(href, inner html) of each result's name link, marks and all"""
+    from lxml import etree
+
+    def inner(a):
+        return (a.text or "") + "".join(etree.tostring(child, encoding="unicode") for child in a)
+
+    return [(a.get("href"), inner(a)) for a in select(html, "a.index-name")]
 
 
 class SearchResultsTestCase(TestCase):
@@ -22,15 +33,16 @@ class SearchResultsTestCase(TestCase):
         Event.all_objects.create(title="", artists="Belly", starttime=timezone.now() + timedelta(days=5), venue=self.obriens, is_approved=True)
         response = self.search("belly")
         self.assertEqual(self.groups(response), ["Bands & artists"])
-        self.assertContains(response, '<a class="index-name" href="/bands/belly"><mark>Belly</mark></a>', html=True)
-        self.assertContains(response, "<span>band</span><span>,&nbsp;Providence, RI</span>")
         html = response.content.decode()
-        self.assertLess(html.index('<h2 class="search-head">Bands &amp; artists'), html.index('<h2 class="search-head">Shows'))
+        self.assertEqual(names(html), [("/bands/belly", "<mark>Belly</mark>")])
+        self.assertContains(response, ">band · Providence, RI</span>")
+        self.assertEqual([text(h) for h in select(html, "h2.search-head")], ["Bands & artists", "Shows"])
 
     def test_a_venue_by_name(self):
         response = self.search("o'brien")
         self.assertEqual(self.groups(response), ["Venues"])
-        self.assertContains(response, "<a class=\"index-name\" href=\"/?s=O%27Brien%27s+Pub\"><mark>O&#x27;Brien</mark>&#x27;s Pub</a>", html=True)
+        self.assertEqual(names(response.content.decode()), [(self.obriens.get_absolute_url(), "<mark>O'Brien</mark>'s Pub")])
+        self.assertTrue(self.obriens.get_absolute_url().startswith("/venues/"))
         self.assertContains(response, "Allston, MA")
         # punctuation and case ignored either way round
         self.assertEqual(self.groups(self.search("OBRIENS")), ["Venues"])
@@ -39,8 +51,7 @@ class SearchResultsTestCase(TestCase):
         Event.all_objects.create(title="Karaoke night", artists="", starttime=timezone.now() + timedelta(days=5), venue=self.obriens, is_approved=True)
         response = self.search("karaoke")
         self.assertEqual(self.groups(response), [])
-        self.assertContains(response, '<h2 class="search-head">Shows')
-        self.assertNotContains(response, '<h2 class="search-head">Bands')
+        self.assertEqual([text(h) for h in select(response.content.decode(), "h2.search-head")], ["Shows"])
 
     def test_accents_ignored(self):
         Artist.objects.create(name="Élan Vital")
@@ -55,29 +66,51 @@ class SearchResultsTestCase(TestCase):
 
     def test_without_javascript(self):
         # the search box is a plain get form: the script only enhances it
-        home = self.client.get("/").content.decode()
+        form = one(header(self.client.get("/").content.decode()), "form.site-search")
+        self.assertEqual((form.get("method"), form.get("action"), form.get("role")), ("GET", "/", "search"))
+        box = one(form, "input[type=search][name=s]")
         # empty, not a missing variable's placeholder, on a page that isn't a search
-        self.assertIn("name='s' value=''", home)
-        self.assertIn("<form class='site-search' method='GET' action='/' role='search'>", home)
-        self.assertIn("<input type='search' name='s'", home)
-        self.assertContains(self.search("belly"), '<a class="index-name" href="/bands/belly"><mark>Belly</mark></a>', html=True)
+        self.assertEqual(box.get("value"), "")
+        self.assertEqual(names(self.search("belly").content.decode()), [("/bands/belly", "<mark>Belly</mark>")])
 
     def test_one_box_showing_what_was_searched(self):
         html = self.search("belly").content.decode()
-        self.assertEqual(html.count("name='s'") + html.count('name="s"'), 1)
-        self.assertIn("name='s' value='belly'", html)
-        # and none in the menu
-        menu = html[html.index("id='burgerMenuContents'"):]
-        self.assertNotIn("name='s'", menu[:menu.index("</div>")])
+        boxes = select(html, "input[name=s]")
+        self.assertEqual(len(boxes), 1)
+        self.assertEqual(boxes[0].get("value"), "belly")
 
     def test_what_was_searched_is_marked(self):
         response = self.search("bel")
-        self.assertContains(response, '<a class="index-name" href="/bands/belly"><mark>Bel</mark>ly</a>', html=True)
+        self.assertEqual(names(response.content.decode()), [("/bands/belly", "<mark>Bel</mark>ly")])
 
     def test_nothing_found(self):
         response = self.search("zzzz")
         self.assertContains(response, "Nothing found for “zzzz”")
         self.assertNotContains(response, 'class="search-head"')
+
+
+class JumpToTestCase(TestCase):
+    def test_the_rails_counts_match_the_sections(self):
+        Band.objects.create(name="Belly")
+        Artist.objects.create(name="Belly Up")
+        Venue.objects.create(sheet_id="V0001", name="Belly Room", state="ME")
+        venue = Venue.objects.create(sheet_id="V0002", name="Paradise Rock Club", state="MA")
+        for days in (2, 3, 4, -5):
+            Event.all_objects.create(title="belly night", artists="", starttime=timezone.now() + timedelta(days=days), venue=venue, is_approved=True)
+        html = self.client.get("/", {"s": "belly"}).content.decode()
+        rail = [(a.get("href"), text(a.cssselect("span")[0]), text(one(a, ".jump-count"))) for a in select(html, "nav.search-rail a")]
+        sections = [
+            (f"#{s.get('id')}", text(one(s, "h2")), str(len(s.cssselect("ul > li"))))
+            for s in select(html, "section.search-kind")
+        ]
+        self.assertEqual(rail, sections)
+        self.assertEqual(rail, [("#bands-artists", "Bands & artists", "2"), ("#venues", "Venues", "1"), ("#shows", "Shows", "3"), ("#past-shows", "Past shows", "1")])
+        # the heading's count is every result
+        self.assertIn("7 results", html)
+
+    def test_no_rail_when_nothing_is_found(self):
+        html = self.client.get("/", {"s": "zzzz"}).content.decode()
+        self.assertEqual(select(html, "nav.search-rail"), [])
 
 
 class ShowRowsTestCase(TestCase):
@@ -89,7 +122,8 @@ class ShowRowsTestCase(TestCase):
         self.assertEqual([e.title for e in response.context["upcoming_shows"]], ["belly sooner", "belly later"])
         self.assertEqual([e.title for e in response.context["past_shows"]], ["belly recent", "belly older"])
         html = response.content.decode()
-        self.assertIn("Paradise Rock Club, Boston, MA", html)
+        self.assertEqual([text(w) for w in select(html, "li.show-row:not(.is-past) .show-where")], ["Paradise Rock Club Boston, MA"] * 2)
+        self.assertEqual([text(w) for w in select(html, "li.is-past .show-where")], ["Paradise Rock Club · Boston"] * 2)
         # compact rows: the calendar's stored listing isn't used, and a show with no venue says nothing
         self.assertNotIn('class="show-where">None', html)
         self.assertNotIn('class="event-time-and-content"', html)
@@ -101,7 +135,10 @@ class ShowRowsTestCase(TestCase):
         event = Event.all_objects.create(title="", artists="Belly", starttime=when, venue=venue, is_approved=True)
         EventPerformer.objects.create(event=event, band=band, order=0)
         local = timezone.localtime(when)
-        self.assertContains(self.client.get("/", {"s": "belly"}), f'<time class="index-next" datetime="{local.isoformat()}">')
+        time = one(self.client.get("/", {"s": "belly"}).content.decode(), "time.index-next")
+        self.assertEqual(time.get("datetime"), local.isoformat())
+        # within a week: on the accent
+        self.assertIn("bg-accent", time.get("class"))
 
 
 class SuggestTestCase(TestCase):

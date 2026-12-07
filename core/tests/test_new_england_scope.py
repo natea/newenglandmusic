@@ -12,7 +12,7 @@ from core.models import Artist, Band, Event, EventPerformer, SpotifyArtistLink, 
 from core.sitemap import SiteSitemap
 from core.tests.spotify_fixture import CREDENTIALS, FakeSpotify, fixture
 from core.views.act_index import live_acts
-from core.utils_datemath import get_current_new_york_datetime
+from core.utils_datemath import NYCTZ, get_current_new_york_datetime
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from core.artist_matching import normalize
@@ -131,9 +131,9 @@ class ActsTestCase(ScopeTestCase):
     def test_next_show_in_the_search_results(self):
         band = Band.objects.create(name="Belly")
         self.act_show(band, self.new_york, days=2)
-        self.assertNotContains(self.client.get("/", {"s": "belly"}), 'class="index-next"')
+        self.assertNotContains(self.client.get("/", {"s": "belly"}), 'class="index-next')
         self.act_show(band, self.vermont, days=5)
-        self.assertContains(self.client.get("/", {"s": "belly"}), 'class="index-next"')
+        self.assertContains(self.client.get("/", {"s": "belly"}), 'class="index-next')
 
     def test_discover(self):
         band = Band.objects.create(name="Outsiders")
@@ -161,7 +161,8 @@ class SitemapTestCase(ScopeTestCase):
     def test_sitemap_months(self):
         soon = timezone.now() + datetime.timedelta(days=400)
         self.show("far show", self.new_york, soon)
-        month = f"/{get_current_new_york_datetime().year + 1}-"
+        # the far show's own month: "next year" broke after early december, when 400 days on is two years on
+        month = f"/{soon.astimezone(NYCTZ).strftime('%Y-%m')}"
         self.assertFalse([url for url in SiteSitemap().items() if url.startswith(month)])
         self.show("local far show", self.vermont, soon)
         self.assertTrue([url for url in SiteSitemap().items() if url.startswith(month)])

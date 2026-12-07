@@ -128,10 +128,10 @@ class EventLabelTestCase(TestCase):
         return event.baked_html_template
 
     def test_shown(self):
-        self.assertIn("<b>Big Night Live</b>, Boston (West End), MA", self.baked(neighborhood="West End"))
+        self.assertIn("<span>Boston (West End), MA</span>", self.baked(neighborhood="West End"))
 
     def test_no_neighborhood(self):
-        self.assertIn("<b>Big Night Live</b>, Boston, MA", self.baked())
+        self.assertIn("<span>Boston, MA</span>", self.baked())
 
     def test_venue_override(self):
         v = Venue.objects.create(name="Big Night Live", city_town="Boston", state="MA", neighborhood="West End")

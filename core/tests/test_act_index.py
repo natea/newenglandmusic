@@ -23,20 +23,26 @@ class ActIndexTestCase(TestCase):
         return response
 
     def entries(self, response):
-        return {letter: [act.name for _, _, acts in pages for act in acts] for letter, pages in response.context["groups"]}
+        return {letter: [act.name for act in acts] for letter, acts in response.context["groups"]}
+
+    def acts(self, response):
+        return {act.name: act for _, acts in response.context["groups"] for act in acts}
 
     def test_bands_and_artists_together(self):
         response = self.page()
         self.assertEqual(self.entries(response), {"A": ["Anjimile"], "B": ["Belly"]})
         self.assertContains(response, '<a class="index-name" href="/bands/belly">Belly</a>', html=True)
         self.assertContains(response, '<a class="index-name" href="/artists/anjimile">Anjimile</a>', html=True)
-        self.assertContains(response, "<span>band</span><span>,&nbsp;Providence, RI</span>")
-        self.assertContains(response, "<span>artist</span><span>,&nbsp;Boston, MA</span>")
+        self.assertContains(response, ">band · Providence, RI</span>")
+        self.assertContains(response, ">artist · Boston, MA</span>")
 
-    def test_the_names_inverted_in_the_index_only(self):
+    def test_the_names_filed_without_the_printed_with_it(self):
         band = Band.objects.create(name="The Atlantics")
         response = self.page()
-        self.assertContains(response, f'<a class="index-name" href="{band.get_absolute_url()}">Atlantics, The</a>', html=True)
+        # filed under A, printed as the act's own name (redesign-screens-with-tailwind)
+        self.assertEqual(self.entries(response)["A"], ["Anjimile", "The Atlantics"])
+        self.assertContains(response, f'<a class="index-name" href="{band.get_absolute_url()}">The Atlantics</a>', html=True)
+        self.assertNotContains(response, "Atlantics, The")
         # the act's own page and search keep its name
         self.assertContains(self.client.get(band.get_absolute_url()), "The Atlantics")
         self.assertContains(self.client.get("/", {"s": "atlantics"}), ">The <mark>Atlantics</mark></a>")
@@ -56,7 +62,7 @@ class ActIndexTestCase(TestCase):
         event = Event.all_objects.create(title="", artists="Belly", starttime=when, venue=venue, is_approved=True)
         EventPerformer.objects.create(event=event, band=self.belly, order=0)
         response = self.page()
-        acts = {act.name: act for _, pages in response.context["groups"] for _, _, page in pages for act in page}
+        acts = self.acts(response)
         self.assertEqual(acts["Belly"].next_show, when)
         self.assertIsNone(acts["Anjimile"].next_show)
         self.assertContains(response, f'<time class="index-next" datetime="{timezone.localtime(when).isoformat()}">', count=1)
@@ -73,8 +79,7 @@ class ActIndexTestCase(TestCase):
         venue = Venue.objects.create(sheet_id="V0001", name="Paradise", state="MA")
         event = Event.all_objects.create(title="", artists="Belly", starttime=timezone.now() + timedelta(days=3), venue=venue, is_approved=False)
         EventPerformer.objects.create(event=event, band=self.belly, order=0)
-        acts = {act.name: act for _, pages in self.page().context["groups"] for _, _, page in pages for act in page}
-        self.assertIsNone(acts["Belly"].next_show)
+        self.assertIsNone(self.acts(self.page())["Belly"].next_show)
 
     def test_held_acts_left_out(self):
         Band.objects.create(name="3 1/2 Girls", needs_review=True, review_reasons=["not_found"])
@@ -109,20 +114,45 @@ class ActIndexTestCase(TestCase):
         self.assertNotIn("D", self.entries(self.page()))
         self.assertNotIn("H", self.entries(self.page()))
 
-    def test_pages_and_guide_words(self):
-        from core.views.act_index import PAGE_SIZE
-
-        for n in range(PAGE_SIZE + 1):
+    def test_a_letters_guide_line(self):
+        # no 40-entry pages: each letter is one run of entries under one guide line
+        for n in range(45):
             Band.objects.create(name=f"Bellwether {n:02d}")
-        pages = dict(self.page().context["groups"])["B"]
-        self.assertEqual([len(acts) for _, _, acts in pages], [PAGE_SIZE, 2])
-        self.assertEqual(pages[0][:2], ("Bellwether 00", "Bellwether 39"))
-        # a page of one name has one guide word
-        self.assertEqual(pages[1][:2], ("Bellwether 40", "Belly"))
+        response = self.page()
+        self.assertEqual(len(dict(response.context["groups"])["B"]), 46)
+        self.assertContains(response, ">46 acts · Bellwether 00 to Belly</p>", count=1)
+        self.assertContains(response, '<h2 class="index-initial', count=2)
+        # a letter of one act names it once
+        self.assertContains(response, ">1 act · Anjimile</p>", count=1)
+
+    def test_the_count_line(self):
+        venue = Venue.objects.create(sheet_id="V0001", name="Paradise", state="MA")
+        event = Event.all_objects.create(title="", artists="Belly", starttime=timezone.now() + timedelta(days=14), venue=venue, is_approved=True)
+        EventPerformer.objects.create(event=event, band=self.belly, order=0)
+        self.assertContains(self.page(), '<span class="font-semibold text-ink">2 acts</span> · 1 with upcoming shows')
+
+    def test_a_show_within_the_week_is_on_the_accent(self):
+        venue = Venue.objects.create(sheet_id="V0001", name="Paradise", state="MA")
+        for act, n in ((self.belly, 2), (self.anjimile, 20)):
+            event = Event.all_objects.create(title="", artists=act.name, starttime=timezone.now() + timedelta(days=n), venue=venue, is_approved=True)
+            EventPerformer.objects.create(event=event, **({"band": act} if isinstance(act, Band) else {"artist": act}), order=0)
+        html = self.page().content.decode()
+        belly, anjimile = html[html.index(">Belly<"):], html[html.index(">Anjimile<"):]
+        self.assertIn("bg-accent", belly[:belly.index("</li>")])
+        self.assertNotIn("bg-accent", anjimile[:anjimile.index("</li>")])
+        self.assertIn("text-link", anjimile[:anjimile.index("</li>")])
+
+    def test_the_breadcrumb_and_heading(self):
+        response = self.page()
+        self.assertContains(response, '<a href="/" class="link">Home</a>', html=True)
+        self.assertContains(response, '<li aria-current="page">Bands &amp; artists</li>', html=True)
+        self.assertContains(response, ">Bands &amp; artists</h1>")
+        self.assertContains(response, 'href="/discover"')
+        self.assertContains(response, "Not sure who to see?")
 
     def test_countries_shortened(self):
         Artist.objects.create(name="Béla Fleck", area="United States")
-        self.assertContains(self.page(), "<span>artist</span><span>,&nbsp;US</span>")
+        self.assertContains(self.page(), ">artist · US</span>")
 
     def test_the_artists_address(self):
         response = self.client.get("/artists")
@@ -144,8 +174,9 @@ class ActIndexTestCase(TestCase):
 
     def test_the_rail_links_only_letters_with_acts(self):
         response = self.page()
-        self.assertContains(response, '<a href="#letter-A">A</a>', html=True)
-        self.assertContains(response, '<span aria-hidden="true">Q</span>', html=True)
+        self.assertRegex(response.content.decode(), r'<a class="[^"]*" href="#letter-A">A</a>')
+        self.assertNotContains(response, 'href="#letter-Q"')
+        self.assertRegex(response.content.decode(), r'<span class="[^"]*" aria-hidden="true">Q</span>')
 
 
 class MenuItemTestCase(TestCase):

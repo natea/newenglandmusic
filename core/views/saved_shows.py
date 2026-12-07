@@ -6,6 +6,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from ..geo_filters import new_england_q
+from ..location import location_from_request
 from ..models import Event
 from ..opengraph import get_meta
 from ..saved_shows import COOKIE_MAX_AGE, COOKIE_NAME, format_saved, parse_saved, toggle_saved
@@ -47,6 +48,12 @@ def saved_shows(request):
             "group": group,
             "has_mappable": has_mappable,
             "grouped_events_as_list": [{"date": date, "events": events} for date, events in grouped.items()],
+            # the heading's count line, "3 shows on 2 nights", and the "Tonight" tag
+            "show_count": len(events),
+            "night_count": len(grouped),
+            "today": get_current_new_york_datetime().date(),
+            # the visitor's dot on the map (map/map.html)
+            "location": location_from_request(request),
             "meta": get_meta(),
         },
     )

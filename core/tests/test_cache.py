@@ -40,5 +40,6 @@ class CacheTestCase(TestCase):
         venue.save()
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, venue_name)
-        self.assertContains(response, new_venue_name)
+        # the row links to the venue's page, whose slug keeps the old name: the name shown changes
+        self.assertNotContains(response, f">{venue_name}<")
+        self.assertContains(response, f">{new_venue_name}<")
