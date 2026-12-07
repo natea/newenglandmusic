@@ -5,7 +5,7 @@ from core.neighborhoods import (
     choose_name,
     usable,
 )
-from core.tests.osm_fixture import FakeOsm, fixture, response
+from core.tests.osm_fixture import FakeOsm, fixture, not_json, response
 from django.test import SimpleTestCase
 
 
@@ -72,6 +72,16 @@ class OverpassTestCase(SimpleTestCase):
         # four tries on each of the two servers
         self.assertEqual(len(osm.overpass_requests), 8)
         self.assertEqual(osm.sleeps, [5, 15, 45, 5, 15, 45])
+
+    def test_not_json_is_busy(self):
+        osm = FakeOsm(overpass=[not_json()])
+        with self.assertRaises(OverpassUnavailable):
+            osm.client().nearest_neighborhood(40.7152, -73.9445, "Brooklyn")
+        self.assertEqual(len(osm.overpass_requests), 8)
+
+    def test_not_json_then_answers(self):
+        osm = FakeOsm(overpass=[not_json(), fixture("overpass_williamsburg.json")])
+        self.assertEqual(osm.client().nearest_neighborhood(40.7152, -73.9445, "Brooklyn"), "Williamsburg")
 
     def test_busy_then_answers(self):
         osm = FakeOsm(overpass=[response(429), fixture("overpass_williamsburg.json")])

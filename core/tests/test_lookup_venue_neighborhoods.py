@@ -2,7 +2,7 @@ import datetime
 from io import StringIO
 
 from core.models import Event, JobRun, Venue
-from core.tests.osm_fixture import FakeOsm, fixture, response
+from core.tests.osm_fixture import FakeOsm, fixture, not_json, response
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
@@ -60,6 +60,20 @@ class LookupTestCase(TestCase):
         ward.refresh_from_db()
         self.assertEqual((ward.neighborhood_source, ward.neighborhood_checked_at), ("", None))
         self.assertIn("left for the next run", out)
+
+    def test_overpass_not_json_leaves_it_due(self):
+        ward = venue("18th Ward Brewing", "Brooklyn", "NY")
+        self.osm.overpass = [not_json()]
+        out = self.run_command()
+        ward.refresh_from_db()
+        self.assertEqual((ward.neighborhood_source, ward.neighborhood_checked_at), ("", None))
+        self.assertIn("left for the next run", out)
+
+    def test_nominatim_not_json_fails_that_venue(self):
+        venue("Big Night Live", "Boston", "MA")
+        self.osm.searches["Big Night Live"] = not_json()
+        out = self.run_command()
+        self.assertIn("failed: nominatim: not json", out)
 
     def test_a_different_place_with_the_towns_name(self):
         sinclair = venue("The Sinclair", "Cambridge", "MA")
