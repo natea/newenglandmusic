@@ -41,7 +41,8 @@ class SearchResultsTestCase(TestCase):
     def test_a_venue_by_name(self):
         response = self.search("o'brien")
         self.assertEqual(self.groups(response), ["Venues"])
-        self.assertEqual(names(response.content.decode()), [("/?s=O%27Brien%27s+Pub", "<mark>O'Brien</mark>'s Pub")])
+        self.assertEqual(names(response.content.decode()), [(self.obriens.get_absolute_url(), "<mark>O'Brien</mark>'s Pub")])
+        self.assertTrue(self.obriens.get_absolute_url().startswith("/venues/"))
         self.assertContains(response, "Allston, MA")
         # punctuation and case ignored either way round
         self.assertEqual(self.groups(self.search("OBRIENS")), ["Venues"])
