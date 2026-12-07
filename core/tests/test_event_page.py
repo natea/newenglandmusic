@@ -198,6 +198,42 @@ class ActsLinkToTheirPagesTestCase(EventPageTestCase):
         self.assertEqual((text(headliner), links(headliner)), ("Glass Halo", []))
 
 
+class TheLineupTestCase(EventPageTestCase):
+    """The facts name who plays and link each act's page, as they link the venue's"""
+
+    def acts(self, event):
+        html = self.page(event).content.decode()
+        row = select(html, ".event-page-lineup")
+        if not row:
+            return None
+        return text(one(html, ".event-page-lineup dt")), links(row[0]), text(one(html, ".event-page-lineup dd"))
+
+    def test_a_band_named_inside_a_presenters_title(self):
+        # "... Presents Tito Puente Jr." doesn't start with the name, so the headline can't
+        # link it: the lineup does
+        band = Band.objects.create(name="Tito Puente Jr.")
+        event = self.event(title="Arts at the Armory Spotlight Series Presents Tito Puente Jr.")
+        EventPerformer.objects.create(event=event, band=band, order=0, source=EventPerformer.Source.EDITOR)
+        self.assertEqual(self.acts(event), ("Band", [(band.get_absolute_url(), "Tito Puente Jr.")], "Tito Puente Jr."))
+
+    def test_several_acts_in_billing_order(self):
+        first, second = Band.objects.create(name="Pixies"), Band.objects.create(name="Built To Spill")
+        event = self.event(title="Pixies", artists="Built To Spill")
+        EventPerformer.objects.create(event=event, band=second, order=1, source=EventPerformer.Source.EDITOR)
+        EventPerformer.objects.create(event=event, band=first, order=0, source=EventPerformer.Source.EDITOR)
+        label, found, _ = self.acts(event)
+        self.assertEqual((label, found), ("Lineup", [("/bands/pixies", "Pixies"), ("/bands/built-to-spill", "Built To Spill")]))
+
+    def test_an_act_awaiting_review_has_no_link(self):
+        held = Band.objects.create(name="Glass Halo", needs_review=True, review_reasons=["not_found"])
+        event = self.event(title="Glass Halo")
+        EventPerformer.objects.create(event=event, band=held, order=0, source=EventPerformer.Source.EDITOR)
+        self.assertEqual(self.acts(event), ("Band", [], "Glass Halo"))
+
+    def test_no_performers_no_row(self):
+        self.assertIsNone(self.acts(self.event(title="Jazz Jam")))
+
+
 class OutboundLinksTestCase(EventPageTestCase):
     def test_two_different_links(self):
         html = self.page(self.event(title="Zipper", ticket_hyperlink="https://tix.example/1", hyperlink="https://as220.org/zipper")).content.decode()

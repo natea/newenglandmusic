@@ -102,6 +102,13 @@
     <aside class="flex w-full shrink-0 flex-col gap-10 lg:w-100" aria-label="About the venue">
       {% comment %} the facts, each row only when it's known {% endcomment %}
       <dl class="event-page-facts flex flex-col border-t-2 border-ink text-detail/6">
+        {% if acts %}
+          {% comment %} who plays, each linked to their page as the venue is below {% endcomment %}
+          <div class="event-page-lineup flex gap-4 border-b border-rule py-3">
+            <dt class="w-27.5 shrink-0 text-quiet">{{ lineup_label }}</dt>
+            <dd class="flex flex-col">{% for name, url in acts %}{% if url %}<a href="{{ url }}" class="link font-semibold">{{ name }}</a>{% else %}<span class="font-semibold">{{ name }}</span>{% endif %}{% endfor %}</dd>
+          </div>
+        {% endif %}
         <div class="flex gap-4 border-b border-rule py-3">
           <dt class="w-27.5 shrink-0 text-quiet">Venue</dt>
           <dd class="flex flex-col">{% if event.venue_override %}<span class="font-semibold">{{ event.venue_override|safe }}</span>{% elif venue %}<span class="link font-semibold">{% if venue_url %}<a href="{{ venue_url }}">{{ venue.name }}</a>{% else %}{{ venue.name }}{% endif %}</span>{% if venue.location %}<span class="text-quiet">{{ venue.location }}</span>{% endif %}{% else %}<span class="text-quiet">Unknown venue</span>{% endif %}</dd>

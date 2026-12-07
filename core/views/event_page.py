@@ -16,7 +16,7 @@ from django.template.defaultfilters import date as django_date_format
 
 from core.artist_previews import event_artist_previews
 from core.event_actions import save_label
-from core.event_performers import linked_billing
+from core.event_performers import lineup, linked_billing
 from core.geo_filters import NEW_ENGLAND_STATES
 from core.location import format_miles, location_from_request, miles
 from core.models import Event
@@ -97,6 +97,7 @@ def event_page(request, event_id):
     # Event.objects holds approved events only, so an unapproved one is a 404
     event = get_object_or_404(Event.objects.select_related("venue"), pk=event_id)
     title_line, headliner, openers = linked_billing(event)
+    lineup_label, acts = lineup(event)
     saved = set(parse_saved(request.COOKIES.get(COOKIE_NAME)))
     # a show is past from the day after it, in new york: tonight's is still on
     today = beginning_of_day(get_current_new_york_datetime())
@@ -138,6 +139,8 @@ def event_page(request, event_id):
             "title_line": title_line,
             "headliner": headliner,
             "openers": openers,
+            "lineup_label": lineup_label,
+            "acts": acts,
             "links": outbound_links(event),
             "artist_previews": event_artist_previews(event),
             "is_past": is_past,
