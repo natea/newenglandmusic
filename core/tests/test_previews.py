@@ -214,6 +214,7 @@ class FakeShell:
     def __init__(self, urls=None, fail_migrate=0):
         self.urls = dict(urls or {})
         self.calls = []
+        self.commands = []
         self.fail_migrate = fail_migrate
 
     def build(self, image):
@@ -221,6 +222,7 @@ class FakeShell:
 
     def manage(self, image, env, *command, secret=None):
         self.calls.append(("manage", command[0], env["DATABASE_URL"], secret))
+        self.commands.append(command)
         if command[0] == "migrate" and self.fail_migrate:
             self.fail_migrate -= 1
             raise subprocess.CalledProcessError(1, "migrate")
@@ -272,6 +274,8 @@ class DeployTestCase(SimpleTestCase):
                 ("set_site_url", "preview-pr-73", url),
             ],
         )
+        # the copied shows drawn with the pull request's templates: the upcoming ones it lists
+        self.assertIn(("resave_all_events", "--upcoming"), p.shell.commands)
         created, status = p.github.calls
         self.assertEqual((created[1]["environment"], created[1]["ref"]), ("preview-pr-73", "abc123"))
         self.assertEqual(status, ("set_status", 501, "success", url))

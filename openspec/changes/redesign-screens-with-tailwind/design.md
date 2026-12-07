@@ -154,7 +154,7 @@ Controls the artboards draw that the site can't do today, left out of this chang
 1. Merge only when every page has moved and the suite passes.
 2. Deploy: `bin/build.sh` builds the stylesheet, then `collectstatic`.
 3. Run `resave_all_events` once.
-   Pull request previews do the same on every deploy (`core/preview_ops.py`), since their data is a copy of the live site's, rows and all: without it a preview lists the live site's stored rows, not the pull request's.
+   Pull request previews re-render their upcoming shows on every deploy (`resave_all_events --upcoming`, `core/preview_ops.py`), since their data is a copy of the live site's, rows and all: without it a preview lists the live site's stored rows, not the pull request's.
 4. Rollback: revert the merge and redeploy; then run `resave_all_events` again so stored rows return to the old markup. No data changes either way.
 
 ## Open Questions

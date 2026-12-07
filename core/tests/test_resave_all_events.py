@@ -40,3 +40,22 @@ class ResaveAllEventsTestCase(TestCase):
         row = page[page.index(f'id="event-{event.pk}"'):]
         self.assertLess(row.index('class="event-actions"'), row.index('class="event-ticket'))
         self.assertLess(row.index('class="event-ticket'), row.index('class="save-form"'))
+
+
+class UpcomingOnlyTestCase(TestCase):
+    """A preview re-renders only the shows it lists, today's and later, without saving each"""
+
+    def test_upcoming_rebaked_and_past_left(self):
+        from datetime import timedelta
+
+        upcoming = Event.objects.create(title="upcoming", starttime=timezone.now() + timedelta(days=2))
+        pending = Event.objects.create(title="pending", starttime=timezone.now() + timedelta(days=3), is_approved=False)
+        past = Event.objects.create(title="past", starttime=timezone.now() - timedelta(days=30))
+        Event.all_objects.update(baked_html_template="stale")
+
+        out = StringIO()
+        call_command("resave_all_events", "--upcoming", stdout=out, stderr=StringIO())
+
+        for event in (upcoming, pending):
+            self.assertIn(event.title, Event.all_objects.get(pk=event.pk).baked_html_template)
+        self.assertEqual(Event.all_objects.get(pk=past.pk).baked_html_template, "stale")
