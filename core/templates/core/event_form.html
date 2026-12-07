@@ -1,21 +1,26 @@
-{% extends 'core/base.html' %}
+{% extends 'core/text_page.html' %}
 
 {% block head %}
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 {% endblock head %}
 
-{% block content %}
+{% block crumb %}Submit a show{% endblock crumb %}
+{% block page_title %}Submit a show{% endblock page_title %}
+{% block page_body %}
 <div class="event-submission">
-  <h1>submit event</h1>
-  <form action="{% url 'submit_event' %}" method="post">
+  <p class="text-base text-quiet">Tell us about a show we're missing. An editor checks it before it's listed.</p>
+  {# the fields as django renders them (core/event_form_fields.html), styled by .form-site #}
+  <form action="{% url 'submit_event' %}" method="post" class="form-site mt-6 flex flex-col gap-5">
     {% csrf_token %}
     {{ form }}
     {{ form.media }}
-    <input type="submit" value="submit :D" style="font-size:1.6rem">
+    <div>
+      <button type="submit" class="rounded-pill bg-ink px-6 py-2.5 text-base font-medium text-on-ink hover:bg-quiet">Submit the show</button>
+    </div>
 
     {% if contact_email %}
-    <div style="padding:10px;display:block;font-size:0.9rem">if there's rly <b>no link</b> to yr event, plz <a href="mailto:{{ contact_email }}"><b>email a flyer</b></a> w/ subject line "[DATE] FLYER" (e.g. "2/14/24 FLYER") & i'll link to that instead; ty!</div>
+    <p class="text-detail text-quiet">If there's no link to your show, <a href="mailto:{{ contact_email }}" class="link font-medium">email a flyer</a> with the subject line "[DATE] FLYER" (for example "2/14/24 FLYER") and we'll link to that instead.</p>
     {% endif %}
   </form>
 </div>
-{% endblock content %}
+{% endblock page_body %}

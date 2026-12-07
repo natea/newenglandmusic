@@ -1,4 +1,4 @@
-{% extends 'core/base.html' %}
+{% extends 'core/text_page.html' %}
 
 {% comment %}
   youtube's developer policies ask an api client for a privacy policy that says it uses
@@ -6,9 +6,10 @@
   (see PRODUCTION.md, "YouTube play buttons")
 {% endcomment %}
 
-{% block content %}
-  <div id='maincontent' class='static_page'>
-    <h1>Privacy</h1>
+{% block crumb %}Privacy{% endblock crumb %}
+{% block page_title %}Privacy{% endblock page_title %}
+{% block page_body %}
+  <div id="maincontent" class="static_page prose-site">
 
     <h2>What we keep</h2>
     <p>{{ site_name }} has no passwords. Without signing up for anything, it keeps only the shows you save, in a cookie in your own browser (<code>saved_shows</code>); clear it, or unsave the shows, to remove it. It keeps an email address only if you give it one, as below.</p>
@@ -40,10 +41,10 @@
     <p>{{ site_name }} uses PostHog to learn how the site is used: the pages you open, what you click, and a few actions: the words you search for, the shows you save, the play buttons you press, the ticket and calendar links you follow, and what you skip or save in the discovery deck. PostHog sets a cookie in your browser so it can tell when the same browser comes back. It works out your approximate city and region from your IP address, then discards the address, which it doesn't keep. It records no names, email addresses, IP addresses or recordings of your visit, and the site never sends it the location you give for distances.</p>
     {# shown by core/js/analytics.js once posthog has loaded; without javascript posthog never loads #}
     <p class="analytics-control" hidden>
-      <button type="button" id="analytics-toggle">Turn off analytics in this browser</button>
+      <button type="button" id="analytics-toggle" class="rounded-pill border border-ink px-4 py-1.5 text-sm font-medium">Turn off analytics in this browser</button>
       <span id="analytics-state" role="status"></span>
     </p>
     {% endif %}
     <p>The site may also count visits with GoatCounter, which sets no cookie, or Google Analytics, which records the pages opened. Google Analytics' data is handled under the Google Privacy Policy linked above.</p>
   </div>
-{% endblock %}
+{% endblock page_body %}

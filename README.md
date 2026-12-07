@@ -56,7 +56,7 @@ uv venv venv --python 3.11
 uv pip install --python venv/bin/python -r requirements.txt -r requirements-dev.txt
 cp .env.example .env          # API keys are optional for browsing; see AGENTS.md
 venv/bin/python manage.py migrate
-venv/bin/python manage.py compilescss
+venv/bin/python manage.py tailwind build   # the stylesheet: fetches tailwind's standalone program once
 venv/bin/python manage.py runserver 8001
 ```
 

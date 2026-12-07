@@ -57,6 +57,8 @@ def _get_calendar_dates(month_datetime):
             "date": date,
             "is_current_page_month": date.month == month_datetime.month,
             "is_today": date.date() == current_datetime.date(),
+            # faint in the rail's calendar, as the home artboard draws the days gone by
+            "is_past": date.date() < current_datetime.date(),
         }
         date_events.append(date_event_object)
 

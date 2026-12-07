@@ -1,5 +1,6 @@
 import datetime
 import re
+from pathlib import Path
 
 from django.utils import timezone
 
@@ -28,6 +29,18 @@ class WeeklyEmailTestCase(DigestTestCase):
     def build(self):
         events = digest.events_for(self.subscriber, digest.send_window(SEND_DAY))
         return digest.build_weekly(self.subscriber, events, digest_mail.site_url)
+
+    def test_the_new_colours_only(self):
+        # redesign-screens-with-tailwind: the inline styles take the token file's values; none of
+        # the old look's plum, lavender, grey paper or navy is left
+        self.event(0, "Day zero")
+        _, _, html, _ = self.build()
+        colours = {colour.lower() for colour in re.findall(r"#[0-9a-fA-F]{6}\b", html)}
+        tokens = (Path(__file__).resolve().parents[2] / "styles" / "tokens.css").read_text().lower()
+        for colour in colours:
+            self.assertIn(colour, tokens, colour)
+        for old in ("#8b5b8b", "#eeeeff", "#993366", "#d4d0c7", "#000080", "#4f4b44", "#b9b4a8"):
+            self.assertNotIn(old, html.lower())
 
     def test_a_weeks_shows_grouped_by_date(self):
         self.event(0, "Day zero", artists="Mitski, Pond Bats")

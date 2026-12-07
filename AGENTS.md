@@ -17,7 +17,8 @@ This checkout started as [nyc noise](https://nyc-noise.com/), a Django NYC music
 - **Python:** Python 3.11 in `venv/`. Install packages with `uv pip install`, never `pip`. Dependencies are pinned in `requirements.txt`.
 - **Postgres:** runs locally from `~/.local/share/nycnoise-pgdata` on port 5432, database `nycnoise`. Start it with `pg_ctl -D ~/.local/share/nycnoise-pgdata -l ~/.local/share/nycnoise-pgdata/server.log start`.
 - **Dev server:** `venv/bin/python manage.py runserver 8001`. Use port 8001, because 8000 is taken by another tool's OAuth callback.
-- **Tests:** `venv/bin/python manage.py test`. Install `requirements-dev.txt` and run `venv/bin/python -m playwright install chromium` once, for the browser test of the Spotify play buttons.
+- **Stylesheet:** `venv/bin/python manage.py tailwind build` builds `styles/site.css` and the design tokens in `styles/tokens.css` into `core/static/core/css/site.css` (git-ignored), with Tailwind's standalone program, which `django-tailwind-cli` fetches once at the version pinned in settings (no Node.js). `tailwind watch` rebuilds as templates change. Templates use the tokens' roles (`bg-accent`, `text-quiet`, `font-display`), never a literal colour, a colour-scale class or a font; `core/tests/test_design_tokens.py` holds that rule.
+- **Tests:** `venv/bin/python manage.py test`. Install `requirements-dev.txt` and run `venv/bin/python -m playwright install chromium` once, for the browser tests. The test runner rebuilds the stylesheet when it's older than its sources; without Tailwind's program and a built stylesheet, the browser tests are skipped and the rest run.
 
 ## Secrets
 

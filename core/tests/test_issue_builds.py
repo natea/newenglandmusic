@@ -125,7 +125,7 @@ class BuildSetupTestCase(SimpleTestCase):
         script = setup["script"]
         for tool in ("@anthropic-ai/claude-code", "@agentclientprotocol/claude-agent-acp", "@fission-ai/openspec"):
             self.assertRegex(script, re.escape(tool) + r"@\d+\.\d+\.\d+(\s|$)", f"{tool} isn't pinned")
-        for needed in ("uv python install 3.11", "requirements-dev.txt", "postgresql", "140000", "chromium", "compilescss"):
+        for needed in ("uv python install 3.11", "requirements-dev.txt", "postgresql", "140000", "chromium", "tailwind build"):
             self.assertIn(needed, script)
         self.assertIn(".intentable/test.env", script)
         self.assertIn("nycnoise.settings.test", script)

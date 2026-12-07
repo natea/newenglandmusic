@@ -12,7 +12,7 @@
   <form class="geoFilter flex flex-col gap-2.5" method="get" action="{{ request.path }}">
     <span class="label">Area</span>
     <div class="flex flex-col">
-      <label class="flex items-center justify-between gap-3 border-b border-rule py-1.75 text-detail">
+      <label class="flex items-center justify-between gap-3 border-b border-rule py-1.75 text-detail/6">
         <span class="text-quiet">State</span>
         <select name="state" class="rail-select">
           <option value="">All</option>
@@ -22,7 +22,7 @@
         </select>
       </label>
       {% if metro_groups %}
-        <label class="flex items-center justify-between gap-3 border-b border-rule py-1.75 text-detail">
+        <label class="flex items-center justify-between gap-3 border-b border-rule py-1.75 text-detail/6">
           <span class="text-quiet">Metro</span>
           <select name="metro" class="rail-select">
             <option value="">All</option>
@@ -40,7 +40,7 @@
             the metro's towns that have venues: choose none for the whole metro. a plain
             multi-select, so it works without js; chips with js (core/js/town_chips.js)
           {% endcomment %}
-          <label class="town-filter flex flex-col gap-1.5 border-b border-rule py-1.75 text-detail">
+          <label class="town-filter flex flex-col gap-1.5 border-b border-rule py-1.75 text-detail/6">
             <span class="text-quiet">Towns</span>
             <select name="town" multiple data-add-label="add a town" class="rail-multi" size="{% if metro_towns|length > 6 %}6{% else %}{{ metro_towns|length }}{% endif %}">
               {% for town in metro_towns %}
@@ -54,7 +54,7 @@
             the chosen towns' neighborhoods (from openstreetmap), or a one-town metro's: choose
             none for the whole towns. chips with js, like the towns
           {% endcomment %}
-          <label class="neighborhood-filter flex flex-col gap-1.5 py-1.75 text-detail">
+          <label class="neighborhood-filter flex flex-col gap-1.5 py-1.75 text-detail/6">
             <span class="text-quiet">Neighborhoods</span>
             <select name="neighborhood" multiple data-add-label="add a neighborhood" class="rail-multi" size="{% if town_neighborhoods|length > 6 %}6{% else %}{{ town_neighborhoods|length }}{% endif %}">
               {% for neighborhood in town_neighborhoods %}

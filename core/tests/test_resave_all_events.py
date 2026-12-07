@@ -1,6 +1,7 @@
 from io import StringIO
 
 from core.models import Event
+from core.tests.new_england_fixture import new_england_venue
 from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
@@ -18,3 +19,24 @@ class ResaveAllEventsTestCase(TestCase):
             html = Event.all_objects.get(pk=event.pk).baked_html_template
             self.assertNotEqual(html, "stale", event.title)
             self.assertIn(event.title, html)
+
+    def test_a_row_stored_before_the_redesign_takes_the_new_markup(self):
+        # redesign-screens-with-tailwind: rows are stored html, so the deploy re-renders them
+        event = Event.objects.create(title="old row", starttime=timezone.now(), venue=new_england_venue())
+        old_row = (
+            f'<div class=\'event\' id="event-{event.pk}"><span class=\'time\'>8pm</span>'
+            "<b>old row</b><!--event-actions--></div>"
+        )
+        Event.all_objects.filter(pk=event.pk).update(baked_html_template=old_row)
+
+        call_command("resave_all_events", stdout=StringIO(), stderr=StringIO())
+
+        html = Event.all_objects.get(pk=event.pk).baked_html_template
+        self.assertNotIn("<!--event-actions-->", html)
+        for part in ("event-time", "event-headline", "event-ticket", "<!--event-icons-->", "<!--event-save-->"):
+            self.assertIn(part, html)
+        # and the page fills the new row's places: the bookmark after the price, the icons under the show
+        page = self.client.get("/").content.decode()
+        row = page[page.index(f'id="event-{event.pk}"'):]
+        self.assertLess(row.index('class="event-actions"'), row.index('class="event-ticket'))
+        self.assertLess(row.index('class="event-ticket'), row.index('class="save-form"'))

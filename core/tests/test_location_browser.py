@@ -19,6 +19,10 @@ class LocationBrowserTestCase(BrowserTestCase):
         venue = Venue.objects.create(name="Near Hall", state="MA", latitude=42.4068, longitude=-71.1224)
         Event.objects.create(title="near show", starttime=timezone.now() + datetime.timedelta(days=1), venue=venue)
 
+    def open_form(self, page):
+        # the rail's location field opens the form in place (site-layout)
+        page.click(".location-rail summary")
+
     def context(self, **options):
         context = self.browser.new_context(**options)
         self.addCleanup(context.close)
@@ -27,15 +31,17 @@ class LocationBrowserTestCase(BrowserTestCase):
 
     def test_typed_location_shows_labels(self):
         _, page = self.open_page("/", context=self.context())
+        self.open_form(page)
         page.fill('form.locationForm input[name="q"]', "02144")
         page.click('form.locationForm button[type="submit"]')
         page.wait_for_selector(".event-distance")
-        self.assertEqual(page.locator(".event-distance").first.inner_text(), "(0.5 mi away)")
+        self.assertEqual(page.locator(".event-distance").first.inner_text().strip(), "· 0.5 mi")
         self.assertIn("02144", page.locator(".location-current").inner_text())
 
     def test_device_location(self):
         context = self.context(geolocation={"latitude": 42.39613, "longitude": -71.12212}, permissions=["geolocation"])
         _, page = self.open_page("/", context=context)
+        self.open_form(page)
         page.click("form.locationForm .use-my-location")
         page.wait_for_selector(".event-distance")
         self.assertIn("your location", page.locator(".location-current").inner_text())
@@ -45,12 +51,14 @@ class LocationBrowserTestCase(BrowserTestCase):
 
     def test_position_refused(self):
         _, page = self.open_page("/", context=self.context(permissions=[]))
+        self.open_form(page)
         page.click("form.locationForm .use-my-location")
         page.wait_for_selector("text=didn't give a location")
         self.assertEqual(page.locator(".event-distance").count(), 0)
 
     def test_suggestions_fill_as_you_type(self):
         _, page = self.open_page("/", context=self.context())
+        self.open_form(page)
         page.type('form.locationForm input[name="q"]', "som", delay=30)
         page.wait_for_function("() => document.querySelectorAll('#location-suggestions option').length > 0")
         options = page.eval_on_selector_all("#location-suggestions option", "els => els.map(e => e.value)")

@@ -1,18 +1,18 @@
-{% extends 'core/base.html' %}
-
-{% block content %}
-  <div id='maincontent' class='static_page digestPage'>
-    <h1 class="digestTab">Weekly email</h1>
-    <form method="post" action="{% url 'digest_signup' %}" class="digestCard">
-      {% csrf_token %}
-      <p>One email a week with shows near you. No password. We confirm by link.</p>
-      <p><label><b>Email address</b><br>
-        <input type="email" name="email" value="{{ email }}" placeholder="you@example.com" size="34" maxlength="254" required autocomplete="email"></label></p>
-      {# people leave this empty; a bot that fills it in gets nothing #}
-      <p class="digestHoney" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
-      {% include "core/digest_choices_fields.html" %}
-      <p><button type="submit">Sign up</button></p>
-      <p class="digestHint">Already signed up? <a href="{% url 'digest_sign_in' %}">Get a sign-in code</a></p>
-    </form>
-  </div>
-{% endblock %}
+{% extends 'core/text_page.html' %}
+{% block crumb %}Weekly email{% endblock crumb %}
+{% block page_title %}Weekly email{% endblock page_title %}
+{% block page_body %}
+<div class="digestPage flex flex-col gap-6">
+  <form method="post" action="{% url 'digest_signup' %}" class="digestCard form-site flex flex-col gap-4 text-base">
+    {% csrf_token %}
+    <p class="text-quiet">One email a week with shows near you. No password. We confirm by link.</p>
+    <p><label>Email address
+      <input type="email" name="email" value="{{ email }}" placeholder="you@example.com" size="34" maxlength="254" required autocomplete="email" class="mt-1 w-full"></label></p>
+    {# people leave this empty; a bot that fills it in gets nothing. off screen, not display:none, which some bots skip #}
+    <p class="digestHoney absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label></p>
+    {% include "core/digest_choices_fields.html" %}
+    <p><button type="submit" class="rounded-pill bg-ink px-5 py-2 text-sm font-medium text-on-ink hover:bg-quiet">Sign up</button></p>
+    <p class="digestHint text-detail text-quiet">Already signed up? <a href="{% url 'digest_sign_in' %}" class="link">Get a sign-in code</a></p>
+  </form>
+</div>
+{% endblock page_body %}

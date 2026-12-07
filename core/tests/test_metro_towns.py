@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from core.geo_filters import COOKIE_NAME
 from core.models import Event, GeoArea, Venue
+from core.tests.page_parts import one, text
 from core.utils_datemath import get_current_new_york_datetime
 
 from .test_index_geo_filter import GeoFilterPageTestCase
@@ -70,7 +71,7 @@ class MetroTownsTestCase(GeoFilterPageTestCase):
     def test_works_without_javascript(self):
         # a plain multi-select in a GET form with a submit button
         html = self.get().content.decode()
-        form = html[html.index('<form class="geoFilter"'):html.index("</form>", html.index('<form class="geoFilter"'))]
-        self.assertIn('method="get"', form)
-        self.assertIn('<select name="town" multiple', form)
-        self.assertIn('<button type="submit">filter</button>', form)
+        form = one(html, "form.geoFilter")
+        self.assertEqual(form.get("method"), "get")
+        self.assertIsNotNone(one(form, 'select[name="town"]').get("multiple"))
+        self.assertEqual(text(one(form, 'button[type="submit"]')), "Filter")

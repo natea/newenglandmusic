@@ -1,0 +1,28 @@
+{% extends 'core/base.html' %}
+{% comment %}
+  the pages no artboard draws (redesign-screens-with-tailwind, group 8): the static pages, privacy,
+  terms, submitting a show, the weekly email's pages and the location choices. the same
+  breadcrumbs and heading as the drawn pages ("Venues — listing"), then the page's text or form
+  in one readable column. a page fills `crumb` (the breadcrumbs' last step), `page_title` and
+  `page_body`; `crumbs` adds steps between Home and the page.
+
+  forms keep their fields as django renders them: .form-site (styles/site.css) styles those
+  inputs, labels, errors and help text, which no template can put classes on
+{% endcomment %}
+{% block content %}
+<div class="text-page px-4 pb-18 pt-6 sm:px-8 lg:px-gutter">
+  <nav aria-label="Breadcrumb" class="text-sm">
+    <ol class="flex flex-wrap gap-2.5">
+      <li><a href="/" class="link">Home</a></li>
+      {% block crumbs %}{% endblock crumbs %}
+      <li aria-hidden="true" class="text-quiet">/</li>
+      <li aria-current="page">{% block crumb %}{% endblock crumb %}</li>
+    </ol>
+  </nav>
+
+  <div class="mt-7 flex max-w-2xl flex-col gap-6">
+    <h1 class="font-display text-[32px]/10 font-bold tracking-tight text-ink sm:text-[40px]/12">{% block page_title %}{% endblock page_title %}</h1>
+    {% block page_body %}{% endblock page_body %}
+  </div>
+</div>
+{% endblock content %}

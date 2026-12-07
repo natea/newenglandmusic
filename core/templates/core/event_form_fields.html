@@ -4,7 +4,8 @@
 {% endif %}
 
 {% for field, errors in fields %}
-  <div{% if field.css_classes %} class="{{ field.css_classes }}"{% endif %}>
+  {# one field: its label, any errors, the input, then its help text #}
+  <div class="flex flex-col gap-1{% if field.css_classes %} {{ field.css_classes }}{% endif %}">
     {% if field.use_fieldset %}
       <fieldset>
       {% if field.label %}{{ field.legend_tag }}{% endif %}
@@ -18,11 +19,12 @@
     
     {% if field.use_fieldset %}</fieldset>{% endif %}
 
+    {% if field.help_text %}<div class="helptext">{{ field.help_text|safe }}</div>{% endif %}
+
     {% if forloop.last %}
       {% for field in hidden_fields %}{{ field }}{% endfor %}
     {% endif %}
   </div>
-  {% if field.help_text %}<div class="helptext">{{ field.help_text|safe }}</div>{% endif %}
 {% endfor %}
 
 {% if not fields and not errors %}

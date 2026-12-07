@@ -8,7 +8,7 @@
   </div>
   {% for date in calendar_dates %}
     {% if forloop.counter0|divisibleby:7 %}<div class="flex">{% endif %}
-    <span class="grow basis-0 date{% if date.is_today %}-today rounded-chip bg-accent font-bold text-on-accent{% elif date.is_current_page_month %}-this-month{% else %}-other-month text-faint{% endif %} font-mono text-label/8">
+    <span class="grow basis-0 date{% if date.is_today %}-today rounded-chip bg-accent font-bold text-on-accent{% elif not date.is_current_page_month %}-other-month text-faint{% elif date.is_past %}-this-month text-faint{% else %}-this-month{% endif %} font-mono text-label/8">
       {% if date.date.date in all_event_dates %}
         <a href="#{{ date.date|date:'mdy' }}" class="block hover:underline">{{ date.date.day }}</a>
       {% else %}

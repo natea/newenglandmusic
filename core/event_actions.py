@@ -109,7 +109,9 @@ def distance_text(event, location):
     latitude, longitude = venue.exact_location
     if latitude is None or longitude is None:
         return ""
-    return f'<span class="event-distance"> · {format_miles(miles(location.point, (latitude, longitude)))}</span>'
+    # "4.6 mi", as the home artboard writes it in the venue's line: "away" goes without saying there
+    away = format_miles(miles(location.point, (latitude, longitude))).removesuffix(" away")
+    return f'<span class="event-distance"> · {away}</span>'
 
 
 def with_actions(baked_html, event, saved_ids, next_url, location=None, anchor=None):

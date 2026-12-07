@@ -280,51 +280,64 @@
   width: 100%;
   max-height: 70vh;
   margin-top: 6px;
-  border: 1px solid var(--color-rule);
+  padding: 8px 0;
+  border: 1px solid var(--color-ink);
   border-radius: var(--radius-box);
   background: var(--color-ground);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.08);
   overflow-y: auto;
 }
+/*
+  an option holds its group's label when it starts a group (search-suggest.js), so the option
+  itself stays plain and only its row takes the accent when chosen, as the artboard draws it;
+  a group after the first starts with a rule
+*/
 .search-suggest .autocomplete__option {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--color-rule);
+  padding: 0;
+  border: 0;
   color: var(--color-ink);
 }
-.search-suggest .autocomplete__option:last-child { border-bottom: 0; }
 .search-suggest .autocomplete__option--focused,
 .search-suggest .autocomplete__option:hover {
-  background: var(--color-accent);
-  border-color: var(--color-rule);
-  color: var(--color-on-accent);
+  background: transparent;
+  color: var(--color-ink);
   outline: none;
 }
+.search-suggest .autocomplete__option:has(.suggest-group):not(:first-child) { border-top: 1px solid var(--color-rule); margin-top: 0; }
+/* the library stripes every other option grey; the artboard doesn't */
+.search-suggest .autocomplete__option--odd { background: transparent; }
 .suggest-group {
   display: block;
-  margin-bottom: 6px;
+  padding: 10px 16px 6px;
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: var(--text-xs);
+  line-height: 16px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-quiet);
 }
-.suggest-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.autocomplete__option:not(:first-child) .suggest-group { padding-top: 14px; }
+.suggest-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 9px 16px; }
+.autocomplete__option--focused .suggest-row,
+.autocomplete__option:hover .suggest-row { background: var(--color-accent); color: var(--color-on-accent); }
 .suggest-kind {
-  width: 64px;
+  width: 56px;
   flex-shrink: 0;
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: var(--text-xs);
-  letter-spacing: 0.08em;
+  line-height: 20px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-quiet);
 }
-.suggest-name { font-weight: 600; font-size: var(--text-base); }
-.suggest-detail { font-size: var(--text-sm); color: var(--color-quiet); }
+/* the detail drops below the name when the menu is too narrow for both (a phone) */
+.suggest-name { flex: 1 1 180px; min-width: 0; font-weight: 600; font-size: var(--text-base); line-height: 24px; }
+.suggest-name mark { font-weight: 700; }
+.suggest-detail { font-size: var(--text-sm); line-height: 20px; color: var(--color-quiet); }
 .autocomplete__option--focused .suggest-kind,
-.autocomplete__option--focused .suggest-group,
 .autocomplete__option--focused .suggest-detail,
+.autocomplete__option:hover .suggest-kind,
 .autocomplete__option:hover .suggest-detail { color: var(--color-on-accent); }
 
 /* what was searched, marked in the suggestions and the results (core/search_marks.py) */
@@ -340,10 +353,237 @@ mark {
 .maplibregl-popup-content {
   padding: 12px 14px;
   border-radius: var(--radius-box);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--color-ink);
 }
 .maplibregl-popup-content a { color: var(--color-link); text-decoration: underline 1px; text-underline-offset: 3px; }
 .maplibregl-ctrl-attrib a { color: var(--color-quiet); }
+
+/*
+  ---- the band page's and discovery cards' play buttons (band.html, discover.html) ----
+  from "Band — page" and "Discover bands": outlined in ink, the first filled, a size up on the
+  band page. a modifier on the row, as the buttons' own rules above are unlayered
+*/
+.artist-previews.is-strong { gap: 8px 10px; }
+.artist-previews.is-strong > a {
+  gap: 8px;
+  padding: 7px 14px;
+  border-color: var(--color-ink);
+  font-weight: 600;
+}
+.artist-previews.is-strong > a:first-child { background: var(--color-ink); color: var(--color-on-ink); }
+.artist-previews.is-large > a { padding: 9px 18px; font-size: 15px; line-height: 24px; }
+.artist-previews.is-strong + .artist-player { width: 100%; }
+.act-listen-box .bandcamp-play { padding: 9px 18px; border-color: var(--color-ink); font-size: 15px; font-weight: 600; }
+
+/*
+  ---- the discovery deck (discover.js): what the script makes and the states it sets ----
+  from "Discover bands". .is-deck: one card at a time on a stack of two outlines, "Skip" and "Add
+  shows" under it. .is-waiting: before Start, the deck's controls wait. .is-hinting: the card
+  sways side to side, unrotated so nothing crosses the player's box, until the first swipe or
+  button (not with reduced motion)
+*/
+.discover .deck-keys:not([hidden]) { display: none; }
+.discover.is-deck:not(.is-waiting) .deck-keys:not([hidden]) { display: flex; }
+.discover.is-deck .discover-shows { display: none; }
+.discover.is-deck .discover-card { touch-action: pan-y; user-select: none; position: relative; z-index: 1; }
+.discover.is-waiting :is(.deck-controls, .deck-hint) { display: none; }
+.discover .deck-stage { position: relative; isolation: isolate; width: 100%; max-width: 480px; }
+.discover .deck-stage::before,
+.discover .deck-stage::after {
+  content: "";
+  position: absolute;
+  inset: 8px -8px -8px 8px;
+  border: 1px solid var(--color-rule);
+  border-radius: 20px;
+  background: var(--color-ground);
+}
+.discover .deck-stage::after { inset: 16px -16px -16px 16px; z-index: -1; }
+.discover .deck-stage::before { z-index: 0; }
+.discover .deck-stage .deck { max-width: none; }
+.discover-start {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 270px;
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+.discover-start .discover-thumbnail { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.discover-start .deck-start {
+  position: relative;
+  padding: 16px 30px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.discover-start .discover-start-note {
+  position: absolute;
+  left: 20px;
+  bottom: 16px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.discover-player-box iframe { display: block; width: 100%; min-width: 200px; min-height: 200px; border: 0; }
+.discover-player-box :is(.apple-more, .youtube-more) { padding: 4px 20px; color: var(--color-on-ink); }
+.deck-hint { display: none; justify-content: space-between; width: 100%; max-width: 480px; font-family: var(--font-mono); font-size: var(--text-label); letter-spacing: 0.04em; color: var(--color-quiet); }
+.discover.is-hinting .deck-hint { display: flex; }
+.discover.is-hinting .discover-card:not([hidden]) { animation: discover-sway 2.4s ease-in-out infinite; }
+@keyframes discover-sway {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-18px); }
+  75% { transform: translateX(18px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover.is-hinting .discover-card:not([hidden]) { animation: none; }
+}
+.deck-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; width: 100%; }
+.deck-controls button,
+.deck-end button,
+.picker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  padding: 0 28px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.deck-controls button { width: min(232px, calc(50% - 8px)); }
+.deck-controls .deck-add,
+.deck-end .deck-again,
+.picker .picker-save { background: var(--color-accent); color: var(--color-on-accent); }
+.deck-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 16px; text-align: center; }
+.deck-end[hidden] { display: none; }
+.deck-end .deck-end-text { width: 100%; font-family: var(--font-display); font-size: var(--text-name); font-weight: 700; }
+.deck-end .deck-saved { color: var(--color-link); text-decoration: underline 1px; text-underline-offset: 3px; font-weight: 600; }
+.deck-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the picker, a sheet at the foot of the page */
+.picker {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 20px 16px 24px;
+  border-top: 2px solid var(--color-ink);
+  background: var(--color-ground);
+  color: var(--color-ink);
+  box-shadow: 0 -12px 32px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+.picker > * { max-width: 560px; margin-left: auto; margin-right: auto; }
+.picker .picker-title { font-family: var(--font-display); font-size: var(--text-name); line-height: var(--text-name--line-height); font-weight: 700; }
+.picker .picker-note { margin-top: 4px; margin-bottom: 12px; font-size: var(--text-sm); color: var(--color-quiet); }
+.picker .picker-shows { margin-bottom: 16px; border-top: 1px solid var(--color-rule); }
+.picker .picker-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--color-rule); cursor: pointer; }
+.picker .picker-row input { width: 22px; height: 22px; flex: none; accent-color: var(--color-link); }
+.picker .picker-saved { margin-left: auto; padding: 0 8px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-label); font-weight: 600; }
+.picker .picker-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.picker .picker-actions button { height: 48px; }
+
+/*
+  the day map, from "Home — map shown". the script reads the pin and ground colours from these
+  custom properties (map/map.html), so naming them here also keeps them in the built file
+*/
+.day-map {
+  --map-pin: var(--color-map-pin);
+  --map-water: var(--color-map-water);
+  --map-park: var(--color-map-park);
+  background: var(--color-map-ground);
+}
+.map-count {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-ground);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink);
+}
+/* the chosen pin's callout: square-ish, edged in ink, no shadow */
+.day-map .maplibregl-popup-content { padding: 10px 14px; border: 1px solid var(--color-ink); box-shadow: none; }
+.day-map .maplibregl-popup-tip { display: none; }
+.map-callout { display: flex; flex-direction: column; gap: 8px; }
+.map-callout-show { display: flex; flex-direction: column; gap: 2px; }
+.map-callout-name { font-family: var(--font-display); font-weight: 800; font-size: var(--text-base); line-height: 22px; letter-spacing: -0.015em; }
+.map-callout-line { font-size: var(--text-sm); line-height: 20px; color: var(--color-quiet); }
+.map-callout-line a { font-weight: 500; }
+
+/* the event page's save button: a pill with the bookmark and "Save" or "Saved" (event_page.html) */
+.save.save-pill {
+  align-items: center;
+  gap: 8px;
+  padding: 9px 20px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-base);
+  line-height: 24px;
+  font-weight: 600;
+}
+.save.save-pill svg { width: 18px; height: 18px; }
+.save.save-pill .when-saved,
+.save.save-pill.is-saved .when-unsaved { display: none; }
+.save.save-pill.is-saved .when-saved { display: inline; }
+
+/*
+  ---- forms whose fields django renders (core/templates/core/text_page.html) ----
+  submitting a show and the weekly email's pages: one set of field, label, error and help styles
+  for inputs no template can put classes on. buttons the templates write take utilities. in the
+  components layer, so a template's utilities on a field or label still win
+*/
+@layer components {
+.form-site label,
+.form-site legend { display: block; margin-bottom: 4px; font-size: var(--text-sm); font-weight: 600; color: var(--color-ink); }
+.form-site input[type="text"],
+.form-site input[type="email"],
+.form-site input[type="url"],
+.form-site input[type="number"],
+.form-site input[type="date"],
+.form-site input[type="time"],
+.form-site input[type="datetime-local"],
+.form-site select,
+.form-site textarea {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-box);
+  background: var(--color-ground);
+  color: var(--color-ink);
+  font-size: var(--text-base);
+}
+.form-site input:focus,
+.form-site select:focus,
+.form-site textarea:focus { outline: 2px solid var(--color-ink); outline-offset: 0; border-color: var(--color-ink); }
+.form-site input::placeholder,
+.form-site textarea::placeholder { color: var(--color-quiet); opacity: 1; }
+.form-site textarea { width: 100%; min-height: 120px; }
+.form-site input[type="checkbox"],
+.form-site input[type="radio"] { accent-color: var(--color-link); }
+.form-site fieldset { border: 0; padding: 0; margin: 0; }
+.form-site .helptext { margin-top: 4px; font-size: var(--text-sm); color: var(--color-quiet); }
+.form-site .errorlist { margin: 4px 0; font-size: var(--text-sm); font-weight: 500; color: var(--color-danger); }
+.form-site .select2-container { max-width: 100%; }
+}

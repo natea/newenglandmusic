@@ -1,33 +1,36 @@
-{% extends 'core/base.html' %}
-
-{% block content %}
-  <div id='maincontent' class='static_page digestPage'>
-    <h1 class="digestTab">Your shows</h1>
-    <form method="post" action="{% url 'digest_preferences' %}" class="digestCard">
-      {% csrf_token %}
-      <p>Signed in as {{ subscriber.email }}.</p>
-      {% if saved %}<p class="digestErrors" role="status">Saved.</p>{% endif %}
-      {% if subscriber.paused %}
-        <p class="digestErrors">The weekly email is paused. <button type="submit" name="action" value="resume">Resume the email</button></p>
-      {% endif %}
-      {% if summary %}
-        <p><b>What you get now</b></p>
-        <ul class="digestSummary">
+{% extends 'core/text_page.html' %}
+{% block crumbs %}<li aria-hidden="true" class="text-quiet">/</li><li><a href="{% url 'digest_signup' %}" class="link">Weekly email</a></li>{% endblock crumbs %}
+{% block crumb %}Your shows{% endblock crumb %}
+{% block page_title %}Your shows{% endblock page_title %}
+{% block page_body %}
+<div class="digestPage flex flex-col gap-6">
+  <form method="post" action="{% url 'digest_preferences' %}" class="digestCard form-site flex flex-col gap-4 text-base">
+    {% csrf_token %}
+    <p class="text-quiet">Signed in as <span class="font-medium text-ink">{{ subscriber.email }}</span>.</p>
+    {% if saved %}<p class="digestErrors border-l-4 border-ink bg-surface px-4 py-3 text-detail" role="status">Saved.</p>{% endif %}
+    {% if subscriber.paused %}
+      <p class="digestErrors border-l-4 border-ink bg-surface px-4 py-3 text-detail flex flex-wrap items-center gap-3">The weekly email is paused. <button type="submit" name="action" value="resume" class="rounded-pill border border-ink px-5 py-2 text-sm font-medium hover:bg-surface">Resume the email</button></p>
+    {% endif %}
+    {% if summary %}
+      <div class="flex flex-col gap-2">
+        <p class="label">What you get now</p>
+        <ul class="digestSummary flex flex-col gap-1 text-detail">
           {% for text, gone in summary %}
             <li>{{ text }}{% if gone %} <b>(no longer listed)</b>{% endif %}</li>
           {% endfor %}
         </ul>
-      {% endif %}
-      {% include "core/digest_choices_fields.html" %}
-      <p>
-        <button type="submit" name="action" value="save">Save</button>
-        {% if not subscriber.paused %}<button type="submit" name="action" value="pause">Pause the email</button>{% endif %}
-      </p>
-      <p><a href="{% url 'digest_delete' %}">Delete my account and everything stored</a></p>
-    </form>
-    <form method="post" action="{% url 'digest_sign_out' %}">
-      {% csrf_token %}
-      <button type="submit">Sign out</button>
-    </form>
-  </div>
-{% endblock %}
+      </div>
+    {% endif %}
+    {% include "core/digest_choices_fields.html" %}
+    <p class="flex flex-wrap items-center gap-3">
+      <button type="submit" name="action" value="save" class="rounded-pill bg-ink px-5 py-2 text-sm font-medium text-on-ink hover:bg-quiet">Save</button>
+      {% if not subscriber.paused %}<button type="submit" name="action" value="pause" class="rounded-pill border border-ink px-5 py-2 text-sm font-medium hover:bg-surface">Pause the email</button>{% endif %}
+    </p>
+    <p class="text-detail"><a href="{% url 'digest_delete' %}" class="link">Delete my account and everything stored</a></p>
+  </form>
+  <form method="post" action="{% url 'digest_sign_out' %}">
+    {% csrf_token %}
+    <button type="submit" class="rounded-pill border border-ink px-5 py-2 text-sm font-medium hover:bg-surface">Sign out</button>
+  </form>
+</div>
+{% endblock page_body %}

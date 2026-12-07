@@ -77,11 +77,11 @@
   <div class="event-ticket flex shrink-0 items-center gap-4 sm:h-7 sm:w-price sm:justify-end">
     {% comment %} the price: FREE plainly, otherwise on the accent, a link to tickets when there is one {% endcomment %}
     {% if event.price and "free" in event.price %}
-      <span class="price font-mono text-label font-medium uppercase text-ink">Free</span>
+      <span class="price font-mono text-label/5.5 font-medium uppercase text-ink">Free</span>
     {% elif event.ticket_hyperlink %}
-      <a href="{{ event.ticket_hyperlink }}" target="_blank" rel="noopener" class="ticket price bg-accent px-2 font-mono text-label font-medium uppercase text-on-accent hover:underline">Tix{% if event.price %} {{ event.price }}{% endif %}</a>
+      <a href="{{ event.ticket_hyperlink }}" target="_blank" rel="noopener" class="ticket price bg-accent px-2 font-mono text-label/5.5 font-medium uppercase text-on-accent hover:underline">Tix{% if event.price %} {{ event.price }}{% endif %}</a>
     {% elif event.price %}
-      <span class="price bg-accent px-2 font-mono text-label font-medium uppercase text-on-accent">{{ event.price }}</span>
+      <span class="price bg-accent px-2 font-mono text-label/5.5 font-medium uppercase text-on-accent">{{ event.price }}</span>
     {% endif %}
     <!--event-save-->
   </div>
