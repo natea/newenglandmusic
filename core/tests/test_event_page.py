@@ -4,7 +4,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from core.event_performers import link_from_names
-from core.models import Band, Event, EventPerformer, Venue
+from core.models import Artist, Band, Event, EventPerformer, Venue
 from core.tests.page_parts import links, one, select, text
 from core.views.event_page import outbound_links, same_link
 
@@ -232,6 +232,30 @@ class TheLineupTestCase(EventPageTestCase):
 
     def test_no_performers_no_row(self):
         self.assertIsNone(self.acts(self.event(title="Jazz Jam")))
+
+    def buttons(self, event):
+        html = self.page(event).content.decode()
+        return [(a.get("href"), text(a)) for a in select(html, "a.act-page")]
+
+    def test_one_act_has_a_button_beside_the_venues(self):
+        artist = Artist.objects.create(name="Tito Puente Jr.")
+        event = self.event(title="Tito Puente Jr.")
+        EventPerformer.objects.create(event=event, artist=artist, order=0, source=EventPerformer.Source.EDITOR)
+        self.assertEqual(self.buttons(event), [(artist.get_absolute_url(), "Artist's page")])
+
+    def test_a_lineup_has_a_button_per_act(self):
+        first, second = Band.objects.create(name="Pixies"), Band.objects.create(name="Built To Spill")
+        event = self.event(title="Pixies", artists="Built To Spill")
+        EventPerformer.objects.create(event=event, band=first, order=0, source=EventPerformer.Source.EDITOR)
+        EventPerformer.objects.create(event=event, band=second, order=1, source=EventPerformer.Source.EDITOR)
+        self.assertEqual(self.buttons(event), [("/bands/pixies", "Pixies"), ("/bands/built-to-spill", "Built To Spill")])
+
+    def test_no_button_for_an_act_awaiting_review_or_no_acts(self):
+        held = Band.objects.create(name="Glass Halo", needs_review=True, review_reasons=["not_found"])
+        event = self.event(title="Glass Halo")
+        EventPerformer.objects.create(event=event, band=held, order=0, source=EventPerformer.Source.EDITOR)
+        self.assertEqual(self.buttons(event), [])
+        self.assertEqual(self.buttons(self.event(title="Jazz Jam")), [])
 
 
 class OutboundLinksTestCase(EventPageTestCase):

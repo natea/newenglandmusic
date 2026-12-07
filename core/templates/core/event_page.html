@@ -68,6 +68,12 @@
           <a href="{{ url }}" target="_blank" rel="noopener" class="rounded-pill border border-rule px-5 py-2.5 text-base font-medium text-ink hover:border-ink">{{ label }}<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens another site)</span></a>
         {% endif %}
       {% endfor %}
+      {% comment %} the acts' pages on this site, beside the venue's: "Band's page" for one act, each name for a lineup {% endcomment %}
+      {% for name, url in acts %}
+        {% if url %}
+          <a href="{{ url }}" class="act-page rounded-pill border border-rule px-5 py-2.5 text-base font-medium text-ink hover:border-ink">{% if acts|length == 1 %}{{ lineup_label }}&#x27;s page{% else %}{{ name }}{% endif %}</a>
+        {% endif %}
+      {% endfor %}
     </div>
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-detail/6 font-medium">
       <a href="/event/{{ event.pk }}/ics" class="ical link">Add to calendar</a>
