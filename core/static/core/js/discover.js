@@ -42,14 +42,16 @@
   const hint = element("p", "deck-hint");
   hint.append(element("span", "hint-skip", "← Skip"), element("span", "hint-add", "Add →"));
   const controls = element("div", "deck-controls");
-  const skipButton = element("button", "deck-skip", "✕ Skip");
+  const skipButton = element("button", "deck-skip", "← Skip");
   skipButton.type = "button";
   skipButton.setAttribute("aria-label", "Skip this act");
-  const addButton = element("button", "deck-add", "♥ Add");
+  const addButton = element("button", "deck-add", "Add shows →");
   addButton.type = "button";
   addButton.setAttribute("aria-label", "Add this act's shows");
   controls.append(skipButton, addButton);
-  const keys = element("p", "deck-keys", "Swipe or use the keys: ← skip, → add. The show list opens after Add only.");
+  // the keys' legend is the page's own, in the intro (discover.html); "Act 3 of 86" above it
+  const keys = section.querySelector(".deck-keys") || element("p", "deck-keys", "Swipe or use the keys: ← skip, → add. The show list opens after Add only.");
+  const count = section.querySelector(".deck-count");
   const live = element("div", "deck-live");
   live.setAttribute("role", "status");
   live.setAttribute("aria-live", "polite");
@@ -62,7 +64,10 @@
   const saved = element("a", "deck-saved", "Open saved shows");
   saved.href = "/saved";
   end.append(again, saved);
-  stage.after(hint, controls, keys, end, live);
+  stage.after(hint, controls, end, live);
+  if (!keys.parentNode) {
+    controls.after(keys);
+  }
 
   let hinting = true;
   function stopHint() {
@@ -153,6 +158,56 @@
       showStart(top());
     }
     live.textContent = top().dataset.act + ", " + (index + 1) + " of " + cards.length;
+    if (count) {
+      count.textContent = "Act " + (index + 1) + " of " + cards.length;
+    }
+  }
+
+  // "Your picks" (discover.html) follows the picker's saves: a row for each show added, in date
+  // order, none for each removed, and the count moved by as many
+  const picks = section.querySelector(".picks-list");
+  const picksCount = section.querySelector(".picks-count");
+  const picksEmpty = section.querySelector(".picks-empty");
+  function updatePicks(card, additions, removals) {
+    if (!picks) {
+      return;
+    }
+    removals.forEach(function (id) {
+      const row = picks.querySelector('li[data-event-id="' + id + '"]');
+      if (row) {
+        row.remove();
+      }
+    });
+    additions.forEach(function (id) {
+      const show = card.querySelector('.discover-shows li[data-event-id="' + id + '"]');
+      if (!show || picks.querySelector('li[data-event-id="' + id + '"]')) {
+        return;
+      }
+      const row = element("li", "flex gap-3.5 border-b border-rule py-3.5");
+      row.dataset.eventId = id;
+      row.dataset.start = show.querySelector("time").getAttribute("datetime");
+      const date = element("span", "flex w-11 shrink-0 flex-col");
+      date.append(
+        element("span", "font-display text-2xl/6.5 font-extrabold text-ink", show.dataset.day),
+        element("span", "font-mono text-[11px]/3.5 uppercase tracking-[0.08em] text-quiet", show.dataset.weekday),
+      );
+      const text = element("span", "flex min-w-0 grow basis-0 flex-col");
+      const name = element("a", "text-base/6 font-semibold text-ink hover:underline", card.dataset.act);
+      name.href = "/event/" + id;
+      text.append(name, element("span", "text-sm/5 text-quiet",
+        show.querySelector(".show-venue").textContent + " · " + show.querySelector(".show-time").textContent));
+      row.append(date, text);
+      const later = Array.from(picks.children).find(function (other) { return other.dataset.start > row.dataset.start; });
+      picks.insertBefore(row, later || null);
+    });
+    if (picksCount) {
+      const total = Math.max(0, Number(picksCount.dataset.count || 0) + additions.length - removals.length);
+      picksCount.dataset.count = total;
+      picksCount.textContent = total + " show" + (total === 1 ? "" : "s") + " saved";
+    }
+    if (picksEmpty) {
+      picksEmpty.hidden = picks.children.length > 0;
+    }
   }
 
   function advance() {
@@ -242,10 +297,10 @@
       if (window.siteAnalytics && additions.length) {
         window.siteAnalytics.capture("deck_shows_saved", { count: additions.length });
       }
-      window.SavedShows.apply(
-        additions.map(function (box) { return box.value; }),
-        removals.map(function (box) { return box.value; }),
-      );
+      const added = additions.map(function (box) { return box.value; });
+      const removed = removals.map(function (box) { return box.value; });
+      window.SavedShows.apply(added, removed);
+      updatePicks(card, added, removed);
       closePicker(false);
       advance();
     });

@@ -6,131 +6,221 @@
 
 {% block content %}
 {{ act_view|json_script:"act-view" }}
-<article class="act" aria-labelledby="act-name">
-  <h1 class="act-tab" id="act-name">{{ act.name }}</h1>
-  <div class="act-card">
-    {% if meta_line %}<p class="act-meta">{{ meta_line }}</p>{% endif %}
+{% comment %}
+  a band's or an artist's page, from the paper artboard "Band — page": breadcrumbs; the act's
+  photo when it has one (with its commons credit), its kind and origin, name, genre pills, play
+  buttons and the "next show" band on the accent; then its upcoming shows as date blocks and the
+  bio, with members or bands, links, the bandcamp player, "Is this you?" and the genre credit
+  beside them (below them on a narrow screen). a field the act has nothing for isn't drawn
+{% endcomment %}
+<article class="act flex flex-col px-4 pb-18 pt-6 sm:px-8 lg:px-gutter" aria-labelledby="act-name">
+  <nav class="text-sm/5" aria-label="Breadcrumb">
+    <ol class="flex flex-wrap gap-2.5">
+      <li class="flex gap-2.5"><a href="/" class="link">Home</a><span class="text-quiet" aria-hidden="true">/</span></li>
+      <li class="flex gap-2.5"><a href="{% url 'act_index' %}" class="link">Bands &amp; artists</a><span class="text-quiet" aria-hidden="true">/</span></li>
+      <li aria-current="page">{{ act.name }}</li>
+    </ol>
+  </nav>
 
-    {% if next_show %}
-      <p class="act-next">
-        <span class="act-next-when"><time datetime="{{ next_show.starttime|date:'c' }}">{{ next_show.starttime|date:'D, M j' }}</time>{% if not next_show.starttime_override %} · {{ next_show.starttime|time:'g:i a' }}{% endif %}</span>
-        <span><a href="{% url 'event_page' next_show.pk %}">{{ next_show.venue.name }}</a>{% if next_show.venue.location %}, {{ next_show.venue.location }}{% endif %}</span>
-        {% if more_shows %}<a class="act-next-more" href="#shows">{{ more_shows }} more show{{ more_shows|pluralize }}</a>{% endif %}
-      </p>
-      <div class="act-next-actions" id="event-{{ next_show.pk }}" data-title-and-artists="{{ next_show.title_and_artists }}">{{ next_show.actions }}</div>
-    {% else %}
-      <p class="act-next act-next-none">No upcoming shows listed.</p>
+  <div class="flex flex-col gap-8 pb-10 pt-8 lg:flex-row lg:gap-12">
+    {% if photo %}
+      <figure class="act-photo flex w-full shrink-0 flex-col gap-2 sm:w-85 [&>img]:aspect-square [&>img]:w-full [&>img]:rounded-xl [&>img]:bg-surface [&>img]:object-cover">
+        <img src="{{ photo.src }}" alt="{{ act.name }}">
+        <figcaption class="text-[13px]/4.5 text-quiet [&_a]:text-link [&_a]:underline [&_a]:decoration-1 [&_a]:underline-offset-3">Photo: {{ photo.author }}, {% if photo.license_url %}<a href="{{ photo.license_url }}" rel="noopener license" target="_blank">{{ photo.license }}</a>{% else %}{{ photo.license }}{% endif %}, via <a href="{{ photo.page }}" rel="noopener" target="_blank">Wikimedia Commons</a></figcaption>
+      </figure>
     {% endif %}
 
-    {% if link_hub %}
-      <p class="act-hub"><a href="{{ link_hub.1 }}" rel="noopener" target="_blank">{{ link_hub.0 }}</a> &rarr;</p>
-    {% endif %}
+    <div class="flex min-w-0 grow basis-0 flex-col justify-between gap-8">
+      <div class="flex flex-col gap-3.5">
+        {% if meta_line %}<p class="act-meta font-mono text-label font-medium uppercase tracking-[0.08em] text-quiet">{{ meta_line }}</p>{% endif %}
+        <h1 class="wrap-anywhere font-display text-display-sm font-extrabold text-ink sm:text-7xl/18 sm:tracking-[-0.04em]" id="act-name">{{ act.name }}</h1>
+        {% if act.genres %}
+          <ul class="flex flex-wrap gap-2" aria-label="Genres">
+            {% for genre in act.genres %}<li class="rounded-pill border border-rule px-3 py-1.25 text-sm/5 font-medium capitalize text-ink">{{ genre }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        {% if previews %}
+          {% comment %}
+            the play buttons, in the deck's order (youtube, apple music, spotify), with the classes
+            and data- attributes core/js/artist_preview.js expects: nothing loads from a service
+            until one is pressed, and its player opens under the row
+          {% endcomment %}
+          <div class="artist-previews is-strong is-large pt-1.5">
+            {% if previews.youtube %}
+              <a class="youtube-play" href="{% if previews.youtube.video %}https://www.youtube.com/watch?v={{ previews.youtube.video }}{% else %}https://www.youtube.com/channel/{{ previews.youtube.channel }}{% endif %}" data-youtube-video="{{ previews.youtube.video }}" data-youtube-channel="{{ previews.youtube.channel }}" data-artist-name="{{ previews.label }}" target="_blank" rel="noopener" title="Listen to {{ previews.label }} on YouTube">
+                <svg class="service-icon youtube-mark" aria-hidden="true"><use href="#icon-youtube"></use></svg>YouTube
+              </a>
+            {% endif %}
+            {% if previews.apple %}
+              <a class="apple-play" href="https://music.apple.com/us/artist/{{ previews.apple.artist }}" data-apple-artist="{{ previews.apple.artist }}" data-apple-song="{{ previews.apple.song }}" data-apple-album="{{ previews.apple.album }}" data-artist-name="{{ previews.label }}" target="_blank" rel="noopener" title="Listen to {{ previews.label }} on Apple Music">
+                <svg class="service-icon apple-mark" aria-hidden="true"><use href="#icon-apple-music"></use></svg>Apple Music
+              </a>
+            {% endif %}
+            {% if previews.spotify %}
+              <a class="spotify-play" href="https://open.spotify.com/artist/{{ previews.spotify }}" data-spotify-artist="{{ previews.spotify }}" target="_blank" rel="noopener" title="Listen to {{ previews.label }} on Spotify">
+                <svg class="service-icon spotify-mark" aria-hidden="true"><use href="#icon-spotify"></use></svg>Spotify
+              </a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
 
-    {% if current_members or former_members or bands or links %}
-    <dl class="act-fields">
-      {% if current_members or former_members %}
-        <dt>Members</dt>
-        <dd>
-          {% if current_members %}
-          <ul class="act-people">
-            {% for artist, role, years, headshot in current_members %}
-              <li>{% if headshot %}<img src="{{ headshot.src }}" alt="" width="48" height="48" loading="lazy">{% elif members_have_headshots %}<span class="act-headshot-slot"></span>{% endif %}<span><a href="{{ artist.get_absolute_url }}">{{ artist.name }}</a>{% if role %} <span class="act-role">{{ role }}</span>{% endif %}{% if years %} <span class="act-years">{{ years }}</span>{% endif %}</span></li>
+      {% if next_show %}
+        {# the next show, on the accent: its date, time and venue, the town and how many more, then its calendar links and bookmark, and tickets #}
+        <div class="flex flex-col gap-4 rounded-xl bg-accent px-5 py-4.5 text-on-accent md:flex-row md:items-center md:gap-6">
+          <div class="min-w-0 grow basis-0">
+          <p class="act-next">
+            <span class="block font-mono text-xs/4 font-medium uppercase tracking-[0.08em]">Next show</span>
+            <span class="act-next-when mt-0.5 block font-display text-name font-bold"><time datetime="{{ next_show.starttime|date:'c' }}">{% if next_show.starttime|date:'Y-m-d' == today|date:'Y-m-d' %}Tonight{% else %}{{ next_show.starttime|date:'D, M j' }}{% endif %}</time>{% if not next_show.starttime_override %} · {{ next_show.starttime|time:'g:i A' }}{% endif %} · <a href="{% url 'event_page' next_show.pk %}" class="underline decoration-1 underline-offset-3">{{ next_show.venue.name }}</a></span>
+            <span class="mt-0.5 block text-[15px]/5.5">{% if next_show.venue.location %}{{ next_show.venue.location }}{% endif %}{% if next_show.age_policy %} · {{ next_show.age_policy }}{% endif %}{% if more_shows %} · <a class="act-next-more underline decoration-1 underline-offset-3" href="#shows">{{ more_shows }} more show{{ more_shows|pluralize }}</a>{% endif %}</span>
+          </p>
+          </div>
+          <div class="flex shrink-0 flex-wrap items-center gap-3">
+            <div class="act-next-actions" id="event-{{ next_show.pk }}" data-title-and-artists="{{ next_show.title_and_artists }}">{{ next_show.actions }}</div>
+            {% if next_show.ticket_hyperlink %}
+              <a href="{{ next_show.ticket_hyperlink }}" target="_blank" rel="noopener" class="ticket rounded-pill bg-ink px-4.5 py-2.25 text-[15px]/6 font-semibold text-on-ink hover:underline">Tickets{% if next_show.price and "free" not in next_show.price|lower %} {{ next_show.price }}{% endif %} ↗</a>
+            {% endif %}
+          </div>
+        </div>
+      {% else %}
+        <p class="act-next act-next-none text-detail text-quiet">No upcoming shows listed.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-12 lg:flex-row lg:gap-18">
+    <div class="flex min-w-0 grow basis-0 flex-col gap-10">
+      {% if shows|length > 1 %}
+        <section aria-labelledby="shows">
+          <div class="flex items-baseline justify-between gap-4 pb-3">
+            <h2 id="shows" class="font-display text-section font-bold text-ink">Upcoming shows</h2>
+            <p class="text-[15px]/6 text-quiet">{{ shows|length }} shows</p>
+          </div>
+          {# each show as a date block, the venue as its link, the time and price, and the show's calendar links and bookmark #}
+          <ol class="act-shows border-t-2 border-ink">
+            {% for event in shows %}
+              <li id="event-{{ event.pk }}" data-title-and-artists="{{ event.title_and_artists }}" class="flex scroll-mt-4 flex-wrap items-start gap-x-6 gap-y-2 border-b border-rule py-4.5">
+                <time datetime="{{ event.starttime|date:'c' }}" class="flex w-16 shrink-0 flex-col">
+                  <span class="font-display text-[32px]/8.5 font-extrabold tracking-[-0.02em] text-ink">{{ event.starttime|date:'j' }}</span>
+                  <span class="font-mono text-xs/4 uppercase tracking-[0.08em] text-quiet">{{ event.starttime|date:'D M' }}</span>
+                </time>
+                <div class="flex min-w-0 grow basis-0 flex-col gap-0.5">
+                  <span class="flex flex-wrap items-center gap-x-2.5">
+                    <a href="{% url 'event_page' event.pk %}" class="font-display text-name font-bold text-link underline decoration-1 underline-offset-3">{{ event.venue.name }}</a>
+                    {% if event.starttime|date:'Y-m-d' == today|date:'Y-m-d' %}<span class="bg-accent px-2 text-label font-semibold text-on-accent">Tonight</span>{% endif %}
+                    {% if event.is_cancelled %}<strong class="text-label font-semibold uppercase text-danger">(cancelled)</strong>{% endif %}
+                  </span>
+                  <span class="text-[15px]/5.5 text-quiet">{% if event.venue.location %}{{ event.venue.location }}{% endif %}{% if event.age_policy %}{% if event.venue.location %} · {% endif %}{{ event.age_policy }}{% endif %}</span>
+                  <div class="mt-2">{{ event.actions }}</div>
+                </div>
+                <div class="ml-22 flex shrink-0 gap-6 text-[15px]/5.5 sm:ml-0 sm:pt-1.5">
+                  {% if not event.starttime_override %}<span class="text-quiet sm:w-18 sm:text-right"><span class="act-show-time">{{ event.starttime|time:'g:i A' }}</span></span>{% endif %}
+                  {% if event.price %}<span class="font-semibold text-ink sm:w-18 sm:text-right">{{ event.price }}</span>{% endif %}
+                </div>
+              </li>
             {% endfor %}
-          </ul>
-          {% endif %}
-          {% if former_members %}
-          <p class="act-subhead">Former members</p>
-          <ul class="act-people act-people-former">
-            {% for artist, role, years, headshot in former_members %}
-              <li>{% if headshot %}<img src="{{ headshot.src }}" alt="" width="48" height="48" loading="lazy">{% elif members_have_headshots %}<span class="act-headshot-slot"></span>{% endif %}<span><a href="{{ artist.get_absolute_url }}">{{ artist.name }}</a>{% if role %} <span class="act-role">{{ role }}</span>{% endif %}{% if years %} <span class="act-years">{{ years }}</span>{% endif %}</span></li>
-            {% endfor %}
-          </ul>
-          {% if more_former_members %}
-          <details class="act-more-people">
-            <summary>{{ more_former_members|length }} more former member{{ more_former_members|length|pluralize }}</summary>
-            <ul class="act-people act-people-former">
-              {% for artist, role, years, headshot in more_former_members %}
-                <li>{% if headshot %}<img src="{{ headshot.src }}" alt="" width="48" height="48" loading="lazy">{% elif members_have_headshots %}<span class="act-headshot-slot"></span>{% endif %}<span><a href="{{ artist.get_absolute_url }}">{{ artist.name }}</a>{% if role %} <span class="act-role">{{ role }}</span>{% endif %}{% if years %} <span class="act-years">{{ years }}</span>{% endif %}</span></li>
+          </ol>
+        </section>
+      {% endif %}
+
+      {% if act.wikipedia_extract %}
+        <section class="act-bio flex flex-col gap-2.5" aria-labelledby="act-about">
+          <h2 id="act-about" class="font-display text-section font-bold text-ink">About</h2>
+          <p class="text-[17px]/7 text-ink">{{ act.wikipedia_extract }}</p>
+          <p class="act-credit text-[13px]/4.5 text-quiet [&_a]:text-link [&_a]:underline [&_a]:decoration-1 [&_a]:underline-offset-3">From the Wikipedia article <a href="{{ act.wikipedia_url }}" rel="noopener" target="_blank">{{ wikipedia_title }}</a>, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener license" target="_blank">CC BY-SA 4.0</a></p>
+        </section>
+      {% elif act.disambiguation %}
+        <section class="act-bio flex flex-col gap-2.5" aria-labelledby="act-about">
+          <h2 id="act-about" class="font-display text-section font-bold text-ink">About</h2>
+          <p class="text-[17px]/7 text-ink">{{ act.disambiguation|capfirst }}.</p>
+        </section>
+      {% endif %}
+    </div>
+
+    <aside class="flex shrink-0 flex-col gap-8 lg:w-100">
+      {% if link_hub %}
+        <p class="act-hub text-[15px]/6 font-semibold [&>a]:text-link [&>a]:underline [&>a]:decoration-1 [&>a]:underline-offset-3">{% comment %}the act's link hub, first: it holds all their links{% endcomment %}<a href="{{ link_hub.1 }}" rel="noopener" target="_blank">{{ link_hub.0 }}</a> →</p>
+      {% endif %}
+
+      {% if current_members or former_members or bands or links %}
+      {% comment %}
+        members (or an artist's bands) and links, each a heading over its rows. a definition list,
+        so each heading belongs to what's under it
+      {% endcomment %}
+      <dl class="act-fields flex flex-col [&>dd+dt]:mt-8 [&>dt]:pb-2 [&>dt]:font-display [&>dt]:text-xl/6.5 [&>dt]:font-bold [&>dt]:tracking-[-0.01em] [&>dt]:text-ink">
+        {% if current_members or former_members %}
+          <dt>Members</dt>
+          <dd>
+            {% if current_members %}
+            <ul class="act-people border-b border-rule">
+              {% for artist, role, years, headshot in current_members %}
+                {% include "core/band_person.html" %}
               {% endfor %}
             </ul>
-          </details>
-          {% endif %}
-          {% endif %}
-        </dd>
+            {% endif %}
+            {% if former_members %}
+            <p class="act-subhead pb-1 pt-5 font-mono text-xs/4 font-medium uppercase tracking-[0.08em] text-quiet">Former members</p>
+            <ul class="act-people act-people-former border-b border-rule">
+              {% for artist, role, years, headshot in former_members %}
+                {% include "core/band_person.html" %}
+              {% endfor %}
+            </ul>
+            {% if more_former_members %}
+            <details class="act-more-people pt-2.5 [&>summary]:cursor-pointer [&>summary]:text-[15px]/6 [&>summary]:font-medium [&>summary]:text-link">
+              <summary>{{ more_former_members|length }} more former member{{ more_former_members|length|pluralize }}</summary>
+              <ul class="act-people act-people-former border-b border-rule">
+                {% for artist, role, years, headshot in more_former_members %}
+                  {% include "core/band_person.html" %}
+                {% endfor %}
+              </ul>
+            </details>
+            {% endif %}
+            {% endif %}
+          </dd>
+        {% endif %}
+        {% if bands %}
+          <dt>Bands</dt>
+          <dd>
+            <ul class="act-people border-b border-rule">
+              {% for band, role, years in bands %}
+                <li class="flex items-center gap-3.5 border-t border-rule py-2.5 text-[15px]/6"><a href="{{ band.get_absolute_url }}" class="link grow basis-0 font-semibold">{{ band.name }}</a>{% if role or years %}<span class="text-right text-quiet">{% if role %}<span class="act-role">{{ role }}</span>{% endif %}{% if years %} <span class="act-years">{{ years }}</span>{% endif %}</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </dd>
+        {% endif %}
+        {% if links %}
+          <dt>Links</dt>
+          <dd class="act-links"><div class="flex flex-wrap gap-2">{% for label, url in links %}<a href="{{ url }}" rel="noopener" target="_blank" class="rounded-pill border border-rule px-3.5 py-1.5 text-sm/5 font-medium text-ink hover:border-ink"><span>{{ label }}</span> ↗</a>{% endfor %}</div></dd>
+        {% endif %}
+      </dl>
       {% endif %}
-      {% if bands %}
-        <dt>Bands</dt>
-        <dd>
-          <ul class="act-people">
-            {% for band, role, years in bands %}
-              <li><span><a href="{{ band.get_absolute_url }}">{{ band.name }}</a>{% if role %} <span class="act-role">{{ role }}</span>{% endif %}{% if years %} <span class="act-years">{{ years }}</span>{% endif %}</span></li>
-            {% endfor %}
-          </ul>
-        </dd>
-      {% endif %}
-      {% if links %}
-        <dt>Links</dt>
-        <dd class="act-links">{% for label, url in links %}<a href="{{ url }}" rel="noopener" target="_blank">{{ label }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</dd>
-      {% endif %}
-    </dl>
-    {% endif %}
 
-    {% if bandcamp_player %}
-      {% comment %}
-        nothing loads from bandcamp until the visitor presses play: core/static/core/js/artist_preview.js
-        puts bandcamp's player in the box then, and without javascript the button is a link to
-        the act's bandcamp page. an act with no usable player gets no section
-      {% endcomment %}
-      <section class="act-listen" aria-labelledby="act-listen-title">
-        <h2 id="act-listen-title">Listen on Bandcamp</h2>
-        <div class="act-listen-box">
-          <a class="bandcamp-play" href="{{ bandcamp_player.link }}" data-bandcamp-kind="{{ bandcamp_player.kind }}" data-bandcamp-id="{{ bandcamp_player.id }}" data-bandcamp-page="{{ bandcamp_player.page }}" data-artist-name="{{ act.name }}" target="_blank" rel="noopener" title="Listen to {{ act.name }} on Bandcamp">▶ Play {{ act.name }} on Bandcamp</a>
+      {% if bandcamp_player %}
+        {% comment %}
+          nothing loads from bandcamp until the visitor presses play: core/static/core/js/artist_preview.js
+          puts bandcamp's player in the box then, and without javascript the button is a link to
+          the act's bandcamp page. an act with no usable player gets no section
+        {% endcomment %}
+        <section class="act-listen flex flex-col gap-2.5" aria-labelledby="act-listen-title">
+          <h2 id="act-listen-title" class="font-display text-xl/6.5 font-bold tracking-[-0.01em] text-ink">Listen on Bandcamp</h2>
+          <div class="act-listen-box">
+            <a class="bandcamp-play" href="{{ bandcamp_player.link }}" data-bandcamp-kind="{{ bandcamp_player.kind }}" data-bandcamp-id="{{ bandcamp_player.id }}" data-bandcamp-page="{{ bandcamp_player.page }}" data-artist-name="{{ act.name }}" target="_blank" rel="noopener" title="Listen to {{ act.name }} on Bandcamp">▶ Play {{ act.name }} on Bandcamp</a>
+          </div>
+          <p class="act-listen-note text-[13px]/4.5 text-quiet">Plays from Bandcamp. Nothing loads until you press play. Press again to close.</p>
+        </section>
+      {% endif %}
+
+      {% if invitation %}
+        <div class="flex flex-col gap-1.5 rounded-xl bg-surface p-5">
+          <h2 class="font-display text-xl/6.5 font-bold tracking-[-0.01em] text-ink">Is this you?</h2>
+          <p class="text-[15px]/5.5 text-ink"><a href="{{ invitation }}" class="link font-semibold">Send us a {{ invitation_asks }}</a> and an editor will add them.</p>
         </div>
-        <p class="act-listen-note">Plays from Bandcamp. Nothing loads until you press play. Press again to close.</p>
-      </section>
-    {% endif %}
-
-    {% if act.wikipedia_extract %}
-      <div class="act-bio">
-        <div class="act-ruled"><p>{{ act.wikipedia_extract }}</p></div>
-        <p class="act-credit">From the Wikipedia article <a href="{{ act.wikipedia_url }}" rel="noopener" target="_blank">{{ wikipedia_title }}</a>, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener license" target="_blank">CC BY-SA 4.0</a></p>
-      </div>
-    {% elif act.disambiguation %}
-      <div class="act-bio"><div class="act-ruled"><p>{{ act.disambiguation|capfirst }}.</p></div></div>
-    {% endif %}
-
-    {% if photo %}
-    <dl class="act-fields act-fields-photo">
-      {% if photo %}
-        <dt>Photo</dt>
-        <dd>
-          <figure class="act-photo">
-            <img src="{{ photo.src }}" alt="{{ act.name }}">
-            <figcaption>Photo: {{ photo.author }}, {% if photo.license_url %}<a href="{{ photo.license_url }}" rel="noopener license" target="_blank">{{ photo.license }}</a>{% else %}{{ photo.license }}{% endif %}, via <a href="{{ photo.page }}" rel="noopener" target="_blank">Wikimedia Commons</a></figcaption>
-          </figure>
-        </dd>
       {% endif %}
-    </dl>
-    {% endif %}
 
-    {% if shows|length > 1 %}
-      <h2 id="shows">Upcoming shows</h2>
-      <ol class="act-shows">
-        {% for event in shows %}
-          <li id="event-{{ event.pk }}" data-title-and-artists="{{ event.title_and_artists }}">
-            <time datetime="{{ event.starttime|date:'c' }}">{{ event.starttime|date:'D, M j' }}{% if not event.starttime_override %}<span class="act-show-time">{{ event.starttime|time:'g:i a' }}</span>{% endif %}</time>
-            <span><a href="{% url 'event_page' event.pk %}">{{ event.venue.name }}</a>{% if event.venue.location %}, {{ event.venue.location }}{% endif %}{% if event.is_cancelled %} <strong>(cancelled)</strong>{% endif %}{{ event.actions }}</span>
-          </li>
-        {% endfor %}
-      </ol>
-    {% endif %}
-
-    {% if invitation or act.genres %}
-      <footer class="act-foot">
-        {% if invitation %}<p>Is this you? <a href="{{ invitation }}">Send us a {{ invitation_asks }}</a>.</p>{% endif %}
-        {% if act.genres %}<p>Genres from <a href="https://musicbrainz.org/artist/{{ act.musicbrainz_id }}" rel="noopener" target="_blank">MusicBrainz</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" rel="noopener license" target="_blank">CC BY-NC-SA</a>).</p>{% endif %}
-      </footer>
-    {% endif %}
+      {% if act.genres %}
+        <p class="act-foot text-[13px]/4.5 text-quiet [&_a]:text-link [&_a]:underline [&_a]:decoration-1 [&_a]:underline-offset-3">Genres from <a href="https://musicbrainz.org/artist/{{ act.musicbrainz_id }}" rel="noopener" target="_blank">MusicBrainz</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" rel="noopener license" target="_blank">CC BY-NC-SA</a>).</p>
+      {% endif %}
+    </aside>
   </div>
 </article>
 {% endblock content %}
