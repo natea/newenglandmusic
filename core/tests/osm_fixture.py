@@ -9,6 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import requests
+
 from core.neighborhoods import OsmClient
 
 FIXTURES = Path(__file__).parent / "fixtures" / "osm"
@@ -20,6 +22,15 @@ def fixture(name):
 
 def response(status, data=None):
     return SimpleNamespace(status_code=status, json=lambda: data, headers={})
+
+
+def not_json(status=200):
+    """a response whose body isn't json, as a busy overpass sends (2026-12-06)"""
+
+    def fail():
+        raise requests.exceptions.JSONDecodeError("Expecting value", "<html>", 0)
+
+    return SimpleNamespace(status_code=status, json=fail, headers={})
 
 
 class FakeOsm:

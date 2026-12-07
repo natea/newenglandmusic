@@ -136,7 +136,10 @@ class OsmClient:
             raise NominatimBlocked(f"nominatim: HTTP {response.status_code}")
         if response.status_code != 200:
             raise OsmError(f"nominatim: HTTP {response.status_code}")
-        return response.json() or []
+        try:
+            return response.json() or []
+        except ValueError:
+            raise OsmError("nominatim: not json")
 
     def nearest_neighborhood(self, latitude, longitude, town):
         """the usable name of the nearest neighborhood point within NEAREST_RADIUS_M, or None"""
@@ -167,7 +170,12 @@ class OsmClient:
                 except requests.RequestException:
                     continue
                 if response.status_code == 200:
-                    return response.json() or {}
+                    # a busy overpass can answer 200 with an html or empty page
+                    # (2026-12-06), so that's retried like a busy status
+                    try:
+                        return response.json() or {}
+                    except ValueError:
+                        continue
                 if response.status_code not in OVERPASS_RETRY_STATUSES:
                     break
         raise OverpassUnavailable("overpass: busy on every try, and on its mirror")
