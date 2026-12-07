@@ -8,29 +8,56 @@
 {% block content %}
 {% comment %}
   a venue's artist view (add-venue-list, core/views/venue_booking.py): how to ask for a show,
-  beside the fan page, as a plain facts card
+  beside the fan page, under the same head and tabs (core/venue_head.html), as the venue page's
+  fact table
 {% endcomment %}
-<article class="act venue-page venue-booking" aria-labelledby="venue-name">
-  <h1 class="act-tab" id="venue-name">{{ venue.name }}</h1>
-  {% include 'core/venue_tabs.html' %}
-  <div class="act-card">
+<article class="venue-page venue-booking flex flex-col px-4 pb-18 pt-6 sm:px-8 lg:px-gutter" aria-labelledby="venue-name">
+  {% include 'core/venue_head.html' %}
+
+  <div class="flex max-w-3xl flex-col gap-9 pt-9">
     {% if known %}
-      <p class="venue-booking-statement{% if venue.open_booking %} is-open{% endif %}">{{ statement }}</p>
-      {% if booking_type or apply or venue.booking_notes %}
-      <dl class="act-fields venue-fields">
-        {% if booking_type %}<dt>Booking</dt><dd><b>{{ booking_type.0 }}</b>{% if booking_type.1 %}<span class="venue-booking-meaning">{{ booking_type.1 }}</span>{% endif %}</dd>{% endif %}
-        {% if apply %}<dt>How to apply</dt><dd><a href="{{ apply.1 }}" target="_blank" rel="noopener">{{ apply.0 }}<span aria-hidden="true"> ↗</span></a></dd>{% endif %}
-        {% if venue.booking_notes %}<dt>Notes</dt><dd>{{ venue.booking_notes|urlize|linebreaksbr }}</dd>{% endif %}
-      </dl>
-      {% endif %}
+      <section class="flex flex-col gap-4" aria-labelledby="venue-booking-statement">
+        <h2 id="venue-booking-statement" class="venue-booking-statement{% if venue.open_booking %} is-open{% endif %} flex flex-wrap items-center gap-2.5 font-display text-section font-bold">
+          {{ statement }}
+        </h2>
+        {% if booking_type or apply or venue.booking_notes %}
+          <dl class="venue-fields flex flex-col">
+            {% if booking_type %}
+              <div class="flex flex-col gap-1 border-b border-rule py-2.5 sm:flex-row sm:gap-4">
+                <dt class="w-32 shrink-0 text-detail/6 text-quiet">Booking</dt>
+                <dd class="min-w-0 text-detail/6"><b class="font-semibold">{{ booking_type.0 }}</b>{% if booking_type.1 %}<span class="venue-booking-meaning block text-quiet">{{ booking_type.1 }}</span>{% endif %}</dd>
+              </div>
+            {% endif %}
+            {% if apply %}
+              <div class="flex flex-col gap-1 border-b border-rule py-2.5 sm:flex-row sm:gap-4">
+                <dt class="w-32 shrink-0 text-detail/6 text-quiet">How to apply</dt>
+                <dd class="min-w-0 text-detail/6 font-medium wrap-anywhere"><a class="link" href="{{ apply.1 }}" target="_blank" rel="noopener">{{ apply.0 }}<span aria-hidden="true"> ↗</span></a></dd>
+              </div>
+            {% endif %}
+            {% if venue.booking_notes %}
+              <div class="flex flex-col gap-1 border-b border-rule py-2.5 sm:flex-row sm:gap-4">
+                <dt class="w-32 shrink-0 text-detail/6 text-quiet">Notes</dt>
+                <dd class="min-w-0 text-detail/6 wrap-anywhere [&_a]:text-link [&_a]:underline">{{ venue.booking_notes|urlize|linebreaksbr }}</dd>
+              </div>
+            {% endif %}
+          </dl>
+        {% endif %}
+      </section>
       {% if fields %}
-        <h2>The room</h2>
-        <dl class="act-fields venue-fields">
-          {% for label, value in fields %}<dt>{{ label }}</dt><dd>{{ value|linebreaksbr }}</dd>{% endfor %}
-        </dl>
+        <section class="flex flex-col gap-1" aria-labelledby="the-room">
+          <h2 id="the-room" class="label">The room</h2>
+          <dl class="venue-fields flex flex-col">
+            {% for label, value in fields %}
+              <div class="flex flex-col gap-1 border-b border-rule py-2.5 last:border-b-0 sm:flex-row sm:gap-4">
+                <dt class="w-32 shrink-0 text-detail/6 text-quiet">{{ label }}</dt>
+                <dd class="min-w-0 text-detail/6 font-medium wrap-anywhere">{{ value|linebreaksbr }}</dd>
+              </div>
+            {% endfor %}
+          </dl>
+        </section>
       {% endif %}
     {% else %}
-      <p class="venue-none">No booking details are known yet.{% if venue.website %} Try <a href="{{ venue.website }}" target="_blank" rel="noopener">the venue's website<span aria-hidden="true"> ↗</span></a>.{% endif %}</p>
+      <p class="venue-none text-base text-quiet">No booking details are known yet.{% if venue.website %} Try <a class="link" href="{{ venue.website }}" target="_blank" rel="noopener">the venue's website<span aria-hidden="true"> ↗</span></a>.{% endif %}</p>
     {% endif %}
   </div>
 </article>
