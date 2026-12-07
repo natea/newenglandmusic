@@ -176,3 +176,7 @@ logs/*.csv
 
 # the result a triage or clarify run leaves for the intentable bridge
 .intentable/
+
+# the built stylesheet (manage.py tailwind build) and tailwind's downloaded program
+core/static/core/css/site.css
+.django_tailwind_cli/

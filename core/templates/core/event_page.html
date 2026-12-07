@@ -1,8 +1,7 @@
 {% extends 'core/base.html' %}
-{% load sass_tags %}
+
 
 {% block head %}
-  <link href="{% sass_src 'scss/event_page.scss' %}" rel="stylesheet" type="text/css" />
   {% if is_past %}<meta name="robots" content="noindex">{% else %}<link rel="canonical" href="{{ canonical }}">{% endif %}
 {% endblock head %}
 

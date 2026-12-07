@@ -5,71 +5,80 @@
   choosing "All" submits an empty value, which clears the remembered filter.
 {% endcomment %}
 {% if state_options %}
-  <form class="geoFilter" method="get" action="{{ request.path }}">
-    <label>
-      state
-      <select name="state">
-        <option value="">All</option>
-        {% for area in state_options %}
-          <option value="{{ area.slug }}" {% if area == geo_filter.state %}selected{% endif %}>{{ area.label }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    {% if metro_groups %}
-      <label>
-        metro area
-        <select name="metro">
+  {% comment %}
+    the rail's "Area" group (home artboard): a label at the left and the choice at the right of
+    each row, under hairlines. the selects are plain, so it works without javascript
+  {% endcomment %}
+  <form class="geoFilter flex flex-col gap-2.5" method="get" action="{{ request.path }}">
+    <span class="label">Area</span>
+    <div class="flex flex-col">
+      <label class="flex items-center justify-between gap-3 border-b border-rule py-1.75 text-detail">
+        <span class="text-quiet">State</span>
+        <select name="state" class="rail-select">
           <option value="">All</option>
-          {% for state_label, metros in metro_groups %}
-            <optgroup label="{{ state_label }}">
-              {% for area in metros %}
-                <option value="{{ area.slug }}" {% if area == geo_filter.metro %}selected{% endif %}>{{ area.short_label }}</option>
-              {% endfor %}
-            </optgroup>
+          {% for area in state_options %}
+            <option value="{{ area.slug }}" {% if area == geo_filter.state %}selected{% endif %}>{{ area.label }}</option>
           {% endfor %}
         </select>
       </label>
-      {% if metro_towns %}
-        {% comment %}
-          the metro's towns that have venues: choose none for the whole metro. a plain
-          multi-select, so it works without js
-        {% endcomment %}
-        <label class="town-filter">
-          towns
-          <select name="town" multiple data-add-label="add a town" size="{% if metro_towns|length > 6 %}6{% else %}{{ metro_towns|length }}{% endif %}">
-            {% for town in metro_towns %}
-              <option value="{{ town }}" {% if town in geo_filter.town_labels %}selected{% endif %}>{{ town }}</option>
+      {% if metro_groups %}
+        <label class="flex items-center justify-between gap-3 border-b border-rule py-1.75 text-detail">
+          <span class="text-quiet">Metro</span>
+          <select name="metro" class="rail-select">
+            <option value="">All</option>
+            {% for state_label, metros in metro_groups %}
+              <optgroup label="{{ state_label }}">
+                {% for area in metros %}
+                  <option value="{{ area.slug }}" {% if area == geo_filter.metro %}selected{% endif %}>{{ area.short_label }}</option>
+                {% endfor %}
+              </optgroup>
             {% endfor %}
           </select>
         </label>
+        {% if metro_towns %}
+          {% comment %}
+            the metro's towns that have venues: choose none for the whole metro. a plain
+            multi-select, so it works without js; chips with js (core/js/town_chips.js)
+          {% endcomment %}
+          <label class="town-filter flex flex-col gap-1.5 border-b border-rule py-1.75 text-detail">
+            <span class="text-quiet">Towns</span>
+            <select name="town" multiple data-add-label="add a town" class="rail-multi" size="{% if metro_towns|length > 6 %}6{% else %}{{ metro_towns|length }}{% endif %}">
+              {% for town in metro_towns %}
+                <option value="{{ town }}" {% if town in geo_filter.town_labels %}selected{% endif %}>{{ town }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        {% endif %}
+        {% if town_neighborhoods %}
+          {% comment %}
+            the chosen towns' neighborhoods (from openstreetmap), or a one-town metro's: choose
+            none for the whole towns. chips with js, like the towns
+          {% endcomment %}
+          <label class="neighborhood-filter flex flex-col gap-1.5 py-1.75 text-detail">
+            <span class="text-quiet">Neighborhoods</span>
+            <select name="neighborhood" multiple data-add-label="add a neighborhood" class="rail-multi" size="{% if town_neighborhoods|length > 6 %}6{% else %}{{ town_neighborhoods|length }}{% endif %}">
+              {% for neighborhood in town_neighborhoods %}
+                <option value="{{ neighborhood }}" {% if neighborhood in geo_filter.neighborhood_labels %}selected{% endif %}>{{ neighborhood }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        {% endif %}
+      {% else %}
+        {# a state with no metros (e.g. rhode island) still clears a stale metro #}
+        <input type="hidden" name="metro" value="">
       {% endif %}
-      {% if town_neighborhoods %}
-        {% comment %}
-          the chosen towns' neighborhoods (from openstreetmap), or a one-town metro's: choose
-          none for the whole towns. chips with js, like the towns
-        {% endcomment %}
-        <label class="neighborhood-filter">
-          neighborhoods
-          <select name="neighborhood" multiple data-add-label="add a neighborhood" size="{% if town_neighborhoods|length > 6 %}6{% else %}{{ town_neighborhoods|length }}{% endif %}">
-            {% for neighborhood in town_neighborhoods %}
-              <option value="{{ neighborhood }}" {% if neighborhood in geo_filter.neighborhood_labels %}selected{% endif %}>{{ neighborhood }}</option>
-            {% endfor %}
-          </select>
-        </label>
-      {% endif %}
-    {% else %}
-      {# a state with no metros (e.g. rhode island) still clears a stale metro #}
-      <input type="hidden" name="metro" value="">
-    {% endif %}
+    </div>
     {% comment %}
       a page's own filters, kept when the place changes (the venue list's genre and open
       booking, add-venue-list): hidden, and not place fields, so the script below leaves them be
     {% endcomment %}
     {% for name, value in form_extras %}<input type="hidden" name="{{ name }}" value="{{ value }}" data-extra>{% endfor %}
-    <button type="submit">filter</button>
-    {% if geo_filter %}
-      <a href="{{ request.path }}?clear=1{% for name, value in form_extras %}&amp;{{ name }}={{ value|urlencode }}{% endfor %}">show all</a>
-    {% endif %}
+    <div class="flex items-center gap-4 text-sm">
+      <button type="submit" class="rounded-pill bg-ink px-4 py-1.5 font-medium text-on-ink">Filter</button>
+      {% if geo_filter %}
+        <a href="{{ request.path }}?clear=1{% for name, value in form_extras %}&amp;{{ name }}={{ value|urlencode }}{% endfor %}" class="link font-medium">Show all</a>
+      {% endif %}
+    </div>
   </form>
   <script>
     (function () {

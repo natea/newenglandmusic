@@ -1,0 +1,349 @@
+/*
+  the site's stylesheet: tailwind, the tokens (styles/tokens.css) and only what utility classes
+  can't say. pages are styled in their templates with the tokens' roles (bg-accent, text-quiet,
+  font-display...); repeated parts are template includes (core/templates/core/ui/).
+
+  build:  venv/bin/python manage.py tailwind build   (writes core/static/core/css/site.css)
+  watch:  venv/bin/python manage.py tailwind watch
+*/
+
+@import "tailwindcss" source(none);
+@import "./tokens.css";
+
+/* where class names are: templates, the python that writes html (the event row's icons), scripts */
+@source "../core/templates";
+@source "../core/*.py";
+@source "../core/templatetags";
+@source "../core/static/core/js";
+
+@font-face {
+  font-family: "Inter Tight";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/InterTight-latin-wght.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../fonts/GeistMono-latin-wght.woff2") format("woff2");
+}
+
+@layer base {
+  html {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-synthesis: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+
+  /* the google calendar icon's two dots are filled, inside the symbol (core/icons.html) */
+  #icon-gcal .dot {
+    fill: currentColor;
+    stroke: none;
+  }
+}
+
+@layer components {
+  /* a link in running text: blue, underlined, as the artboards draw them */
+  .link {
+    color: var(--color-link);
+    text-decoration: underline 1px;
+    text-underline-offset: 3px;
+  }
+
+  /* the small caps label over a group, a date line, a kind of thing */
+  .label {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: var(--text-xs);
+    line-height: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-quiet);
+  }
+
+  /* what screen readers hear and nobody sees */
+  .suggest-spoken {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /*
+    editors' rich text (static pages, the listing's messages, an event's description): tailwind's
+    reset takes element styles away, so they come back here, for those blocks only
+  */
+  .prose-site {
+    font-size: var(--text-base);
+    line-height: 26px;
+  }
+  .prose-site > * + * { margin-top: 1em; }
+  .prose-site h1, .prose-site h2, .prose-site h3, .prose-site h4 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    margin-top: 1.4em;
+  }
+  .prose-site h1 { font-size: var(--text-4xl); }
+  .prose-site h2 { font-size: 28px; }
+  .prose-site h3 { font-size: var(--text-xl); }
+  .prose-site h4 { font-size: var(--text-lg); }
+  .prose-site a { color: var(--color-link); text-decoration: underline 1px; text-underline-offset: 3px; }
+  .prose-site ul { list-style: disc; padding-left: 1.4em; }
+  .prose-site ol { list-style: decimal; padding-left: 1.4em; }
+  .prose-site li + li { margin-top: 0.3em; }
+  .prose-site strong, .prose-site b { font-weight: 700; }
+  .prose-site em, .prose-site i { font-style: italic; }
+  .prose-site hr { border: 0; border-top: 1px solid var(--color-rule); }
+  .prose-site blockquote { border-left: 2px solid var(--color-ink); padding-left: 1em; }
+  .prose-site img { max-width: 100%; height: auto; }
+}
+
+/*
+  unlayered: html that python, the scripts and the vendored widgets make (accessible-autocomplete's
+  stylesheet is unlayered too, and a layered rule would lose to it)
+*/
+/* ---- the row's link icons, made in python (core/event_actions.py) ---- */
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  color: var(--color-quiet);
+}
+.event-actions a,
+.event-actions button {
+  display: inline-flex;
+  padding: 2px;
+  color: var(--color-ink);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.event-actions svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.save-form { display: inline-flex; }
+.save { display: inline-flex; padding: 2px; color: var(--color-ink); cursor: pointer; border-radius: var(--radius-sm); }
+.save svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.save.is-saved svg { fill: currentColor; }
+.event-distance {
+  font-size: var(--text-sm);
+  color: var(--color-quiet);
+  white-space: nowrap;
+}
+
+/* ---- play buttons and the players the scripts open (artist_preview.js, discover.js) ---- */
+.artist-previews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.spotify-play,
+.apple-play,
+.youtube-play,
+.bandcamp-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.spotify-play:hover,
+.apple-play:hover,
+.youtube-play:hover,
+.bandcamp-play:hover { border-color: var(--color-ink); }
+.spotify-mark, .apple-mark, .youtube-mark, .bandcamp-mark {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+.artist-player { margin-top: 8px; }
+.spotify-player,
+.apple-player iframe,
+.youtube-player iframe,
+.bandcamp-player iframe {
+  border: 0;
+  border-radius: var(--radius-xl);
+  width: 100%;
+}
+.spotify-player { height: 152px; margin-top: 6px; }
+.apple-player iframe { height: 175px; }
+/* youtube's rules: the player at least 200px each way, nothing drawn over it */
+.youtube-player iframe { margin-top: 6px; aspect-ratio: 16 / 9; min-width: 200px; min-height: 200px; }
+.bandcamp-player iframe { display: block; height: 300px; margin-top: 6px; max-width: 100%; min-width: min(320px, 100%); }
+.apple-more, .youtube-more, .bandcamp-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: var(--text-sm);
+  color: var(--color-quiet);
+}
+.apple-more a, .youtube-more a, .bandcamp-footer a, .bandcamp-close {
+  color: var(--color-link);
+  text-decoration: underline 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* the rail's selects: the choice at the right of its row, as plain text, dotted underline */
+.rail-select {
+  appearance: none;
+  max-width: 60%;
+  background: transparent;
+  text-decoration: underline 1px dotted var(--color-quiet);
+  text-underline-offset: 4px;
+  text-align: right;
+  text-align-last: right;
+  font-weight: 500;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.rail-multi { width: 100%; border: 1px solid var(--color-rule); border-radius: var(--radius-box); padding: 4px; }
+.town-chips select {
+  appearance: none;
+  padding: 3px 10px;
+  border: 1px dashed var(--color-rule);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: var(--text-sm);
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+/* ---- the town chips the location filter's script makes (town_chips.js) ---- */
+.town-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.town-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.town-remove { padding: 0 4px; font-size: var(--text-base); line-height: 1; cursor: pointer; color: var(--color-quiet); }
+
+/*
+  ---- the search box's suggestions (search-suggest.js), over accessible-autocomplete ----
+  from "Search — suggestions as you type": a menu under the box, a small caps label per group,
+  the kind in small caps, the typed part marked, the chosen row on the accent
+*/
+.search-suggest { position: relative; flex: 1; min-width: 0; }
+.search-suggest .autocomplete__wrapper { position: relative; }
+.search-suggest .autocomplete__input {
+  width: 100%;
+  height: 44px;
+  padding: 0 16px 0 42px;
+  border: 0;
+  border-radius: var(--radius-box);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-base);
+}
+.search-suggest .autocomplete__input::placeholder { color: var(--color-quiet); opacity: 1; }
+.search-suggest .autocomplete__input--focused {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 0;
+  box-shadow: none;
+}
+.search-suggest .autocomplete__menu {
+  width: 100%;
+  max-height: 70vh;
+  margin-top: 6px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-box);
+  background: var(--color-ground);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.08);
+  overflow-y: auto;
+}
+.search-suggest .autocomplete__option {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-ink);
+}
+.search-suggest .autocomplete__option:last-child { border-bottom: 0; }
+.search-suggest .autocomplete__option--focused,
+.search-suggest .autocomplete__option:hover {
+  background: var(--color-accent);
+  border-color: var(--color-rule);
+  color: var(--color-on-accent);
+  outline: none;
+}
+.suggest-group {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-quiet);
+}
+.suggest-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.suggest-kind {
+  width: 64px;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-quiet);
+}
+.suggest-name { font-weight: 600; font-size: var(--text-base); }
+.suggest-detail { font-size: var(--text-sm); color: var(--color-quiet); }
+.autocomplete__option--focused .suggest-kind,
+.autocomplete__option--focused .suggest-group,
+.autocomplete__option--focused .suggest-detail,
+.autocomplete__option:hover .suggest-detail { color: var(--color-on-accent); }
+
+/* what was searched, marked in the suggestions and the results (core/search_marks.py) */
+mark {
+  background: transparent;
+  color: inherit;
+  text-decoration: underline 2px var(--color-ink);
+  text-underline-offset: 3px;
+}
+
+/* ---- maplibre's controls and the day map's callout (map/map.html) ---- */
+.maplibregl-map { border-radius: var(--radius-box); font-family: var(--font-sans); }
+.maplibregl-popup-content {
+  padding: 12px 14px;
+  border-radius: var(--radius-box);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+}
+.maplibregl-popup-content a { color: var(--color-link); text-decoration: underline 1px; text-underline-offset: 3px; }
+.maplibregl-ctrl-attrib a { color: var(--color-quiet); }

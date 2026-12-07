@@ -1,22 +1,38 @@
 {% comment %}
-  where the visitor is, for the events' "(0.5 mi away)" labels (core/location.py). a plain
-  GET form, so a typed zip code or town works without js; "use my location" needs js
-  (core/js/location.js), so it stays hidden without it.
+  where the visitor is, for the shows' distances (core/location.py): the rail's "Near" box,
+  from the home artboard. the place, with "Change" opening the form in place (a <details>, so it
+  works without javascript); a typed zip code or town works without js, "use my location"
+  needs js (core/js/location.js), so it stays hidden without it.
 {% endcomment %}
 {% if show %}
-  <form class="locationForm" method="get" action="/location">
-    <input type="hidden" name="next" value="{{ next }}">
-    {% if location %}
-      <span class="location-current">Distances from <b>{{ location.label }}</b></span>
-      <a href="/location?clear=1&amp;next={{ next|urlencode }}" class="location-clear">clear</a>
-    {% endif %}
-    <label>
-      {% if location %}change{% else %}near{% endif %}
-      <input type="text" name="q" placeholder="ZIP code or town" autocomplete="off" list="location-suggestions" size="16">
-      {# filled from /location/suggest as the visitor types (core/js/location.js) #}
-      <datalist id="location-suggestions"></datalist>
-    </label>
-    <button type="submit">Go</button>
-    <button type="button" class="use-my-location" hidden>Use my location</button>
-  </form>
+  <div class="location-rail flex flex-col gap-2.5">
+    <span class="label">Near</span>
+    <details class="group/loc">
+      <summary class="flex h-11 cursor-pointer list-none items-center justify-between rounded-box border border-ink px-3.5 [&::-webkit-details-marker]:hidden">
+        {% if location %}
+          <span class="location-current truncate text-base font-medium text-ink">{{ location.label }}</span>
+          <span class="text-sm font-medium text-link">Change</span>
+        {% else %}
+          <span class="text-base font-medium text-quiet">Set your location</span>
+        {% endif %}
+      </summary>
+      <form class="locationForm mt-2.5 flex flex-col gap-2" method="get" action="/location">
+        <input type="hidden" name="next" value="{{ next }}">
+        <label class="flex flex-col gap-1 text-sm text-quiet">
+          {% if location %}Change to{% else %}ZIP code or town{% endif %}
+          <span class="flex gap-2">
+            <input type="text" name="q" placeholder="ZIP code or town" autocomplete="off" list="location-suggestions" size="16"
+                   class="h-10 min-w-0 flex-1 rounded-box border border-rule px-3 text-base text-ink placeholder:text-quiet">
+            <button type="submit" class="rounded-pill bg-ink px-4 text-sm font-medium text-on-ink">Go</button>
+          </span>
+          {# filled from /location/suggest as the visitor types (core/js/location.js) #}
+          <datalist id="location-suggestions"></datalist>
+        </label>
+        <div class="flex items-center gap-4 text-sm">
+          <button type="button" class="use-my-location link font-medium" hidden>Use my location</button>
+          {% if location %}<a href="/location?clear=1&amp;next={{ next|urlencode }}" class="location-clear link font-medium">Clear</a>{% endif %}
+        </div>
+      </form>
+    </details>
+  </div>
 {% endif %}

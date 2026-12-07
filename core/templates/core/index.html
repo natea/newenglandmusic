@@ -4,6 +4,7 @@
 {% load nyc_noise_date_formatting %}
 {% load event_actions %}
 {% load location_form %}
+{% load get_item %}
 
 {% block head %}
   {% if protomaps_api_key %}
@@ -11,107 +12,138 @@
   {% endif %}
 {% endblock head %}
 
-{% block month_year_header %}
-  {% if not is_index %}
-    <h1>{{ month_year_header }}</h1>
-  {% endif %}
-{% endblock month_year_header %}
-
 {% block content %}
+{% comment %}
+  the listing (home and the month archive pages), from the paper artboard "StageHopper — Home
+  (alternative)": a rail at the left (where the visitor is, the area filters, the month calendar,
+  the calendar subscription); at the right the first day's date in small caps over a large
+  "Tonight", the count of shows, a strip of the next seven days, then each show as a row. later
+  days run down the page under their own date headings. below 1024px the rail folds behind
+  "Filters".
+{% endcomment %}
+<div class="flex flex-col gap-8 px-4 pb-18 pt-8 sm:px-8 lg:flex-row lg:gap-rail-gap lg:px-gutter lg:pt-12">
 
-  {% comment %}
-    'index_page_messages' is a misnomer as the messages appear above and below the calendar
-    on all pages ie on the /yyyy-mm/ archive pages AND on the index page.
-  {% endcomment %}
+  <details class="rail group/rail shrink-0 lg:w-rail" open data-rail>
+    <summary class="flex cursor-pointer list-none items-center justify-between rounded-box border border-ink px-3.5 py-2.5 text-base font-medium lg:hidden [&::-webkit-details-marker]:hidden">
+      Filters
+      <span class="text-sm text-link group-open/rail:hidden">Show</span>
+      <span class="hidden text-sm text-link group-open/rail:inline">Hide</span>
+    </summary>
+    <div class="mt-6 flex flex-col gap-9 lg:mt-0">
+      {% location_form %}
+      {% include "core/geo_filter_form.html" %}
 
-  {% if index_page_messages and index_page_messages.pre_cal_msg %}
-    <div id="pre-cal-msg">
-      <p>{{ index_page_messages.pre_cal_msg|safe }}</p>
-    </div>
-  {% endif %}
-
-  {% include "core/geo_filter_form.html" %}
-  {% location_form %}
-  {% include "core/calendar_subscribe.html" %}
-
-  {% include "calendar/calendar.html" with calendar_dates=calendar_dates all_event_dates=all_event_dates geo_query=geo_query only %}
-
-  <div class='noCalMonthLinks'>
-    <a href="/{{ first_day_of_last_month|date:'Y-m' }}/{{ geo_query }}">← {{ first_day_of_last_month|nyc_noise_navigation_bar_month }}</a>
-    <a href="/{{ first_day_of_this_month|date:'Y-m' }}/{{ geo_query }}">🗓️ {{ first_day_of_this_month|nyc_noise_navigation_bar_month }}</a>
-    <a href="/{{ first_day_of_next_month|date:'Y-m' }}/{{ geo_query }}">{{ first_day_of_next_month|nyc_noise_navigation_bar_month }} →</a>
-  </div>
-
-  {% if index_page_messages and index_page_messages.post_cal_msg %}
-    <div id="post-cal-msg">
-      <p>{{ index_page_messages.post_cal_msg|safe }}</p>
-    </div>
-  {% endif %}
-
-  <!--
-  <div class="emailForm">
-    <form method='POST' action="{% url 'email_subscribe' %}">
-      {% csrf_token %}
-      <input type='email' name='email' placeholder='you@somewhere.com' required>
-      <input type='submit' value='subscribe'>
-    </form>
-  </div>
-  -->
-
-  {% if no_matching_events %}
-    <p class="noMatchingEvents">
-      no events match these filters. <a href="{{ request.path }}?clear=1">show all events</a>
-    </p>
-  {% endif %}
-
-  {% for date_events in grouped_events_as_list %}
-    <article>
-      <h4><a name="{{ date_events.date|date:'mdy' }}" href="/{{ date_events.date|date:'Y-m' }}/#{{ date_events.date|date:'mdy' }}">{{ date_events.date|date:"M d"|lower }} {{ date_events.date|nyc_noise_day_with_parens }}</a></h4>
-
-      {% if protomaps_api_key %}
-      <div class='maskYrSelf'>
-        🌎 <a href="#" data-date="{{ date_events.date|date:'mdy' }}" style="color:white;background:green;">SHOW MAP</a>
+      <div class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="label">{{ calendar_dates.15.date|date:"F Y" }}</span>
+          <span class="flex gap-3.5 text-detail">
+            <a href="/{{ first_day_of_last_month|date:'Y-m' }}/{{ geo_query }}" aria-label="{{ first_day_of_last_month|date:'F Y' }}" class="hover:text-link">←</a>
+            <a href="/{{ first_day_of_next_month|date:'Y-m' }}/{{ geo_query }}" aria-label="{{ first_day_of_next_month|date:'F Y' }}" class="hover:text-link">→</a>
+          </span>
+        </div>
+        {% include "calendar/calendar.html" with calendar_dates=calendar_dates all_event_dates=all_event_dates geo_query=geo_query only %}
       </div>
-      {% endif %}
 
-      <div id="map-{{ date_events.date|date:'mdy' }}" style="display:none; height: 300px; margin-bottom: 10px;"></div>
-      <div id="map-{{ date_events.date|date:'mdy' }}-info" style="background: #eeeeff; padding-left: 10px; padding-right: 10px; display:none; margin-bottom: 10px;"></div>
+      {% include "core/calendar_subscribe.html" %}
+    </div>
+  </details>
+  <script>
+    // the rail starts open (so it works without javascript); on a narrow screen it folds
+    (function () {
+      const rail = document.currentScript.previousElementSibling;
+      if (!window.matchMedia("(min-width: 1024px)").matches) { rail.open = false; }
+    })();
+  </script>
 
-      {% if date_events.date in date_messages %}
-        {% for message in date_messages|get_item:date_events.date %}
-          <div class='dateMessage'>{{ message|safe }}</div>
-        {% endfor %}
-      {% endif %}
+  <div class="flex min-w-0 grow basis-0 flex-col">
 
-      {% for event in date_events.events %}
-        {% event_html event %}
+    {% if index_page_messages and index_page_messages.pre_cal_msg %}
+      <div id="pre-cal-msg" class="prose-site mb-8 border-l-4 border-accent pl-4">{{ index_page_messages.pre_cal_msg|safe }}</div>
+    {% endif %}
 
+    {% if no_matching_events %}
+      <p class="noMatchingEvents mb-8 text-base">
+        No shows match these filters. <a href="{{ request.path }}?clear=1" class="link font-medium">Show all shows</a>
+      </p>
+    {% endif %}
+
+    {% for date_events in grouped_events_as_list %}
+      {% with mdy=date_events.date|date:'mdy' count=date_events.events|length %}
+      <section class="day {% if not forloop.first %}mt-14{% endif %}" aria-labelledby="day-{{ mdy }}">
         {% comment %}
-          for local development, it's typically easier/better to
-          uncomment the include below, and to comment the get_baked_html above...
-          ... but then you have to remember to undo this.
-          very not ideal. it can be a good thing to see what production does
-          ie use baked html locally, but it's also almost impossible to work with
-          locally. I don't know what to do here.
-          maybe a "dev dev" mode and a "dev prod" mode...?? a little bit
-          like a django toolbar - ie have some "dev ui" locally that lets you switch
-          between the two?
+          the day's head: on the home page the first day is the large one ("Tonight", or the
+          day's name), with the week strip under it; every other day a section heading
         {% endcomment %}
+        <div class="flex flex-col gap-4 pb-7 sm:flex-row sm:items-end sm:justify-between">
+          <div class="flex flex-col gap-1.5">
+            {% if is_index and forloop.first %}
+              <span class="label text-label">{{ date_events.date|date:"l, F j" }}</span>
+              <h1 id="day-{{ mdy }}" class="font-display text-display-sm font-extrabold sm:text-display">
+                <a name="{{ mdy }}" href="/{{ date_events.date|date:'Y-m' }}/#{{ mdy }}">{% if date_events.date == today %}Tonight{% else %}{{ date_events.date|date:"l" }}{% endif %}</a>
+              </h1>
+            {% else %}
+              {% if forloop.first %}<span class="label text-label">{{ month_year_header|title }}</span>{% endif %}
+              <h2 id="day-{{ mdy }}" class="font-display text-section font-extrabold">
+                <a name="{{ mdy }}" href="/{{ date_events.date|date:'Y-m' }}/#{{ mdy }}">{% if date_events.date == today %}Tonight, {{ date_events.date|date:"M j" }}{% else %}{{ date_events.date|date:"l, F j" }}{% endif %}</a>
+              </h2>
+            {% endif %}
+          </div>
+          <div class="flex flex-col gap-1 sm:items-end sm:pb-2">
+            <p class="text-base"><span class="font-semibold">{{ count }} show{{ count|pluralize }}</span> {{ count_place }}</p>
+            {% if protomaps_api_key and count %}
+              <div class="maskYrSelf"><a href="#" data-date="{{ mdy }}" class="link text-detail font-medium">Show on map</a></div>
+            {% endif %}
+          </div>
+        </div>
 
-        {% comment %}
-          {% include "core/event.html" with event=event only %}
-        {% endcomment %}
+        {% if is_index and forloop.first and week_strip %}
+          {% comment %} the next seven days with their counts, today on the accent, each a link to its day {% endcomment %}
+          <nav class="week-strip -mx-4 flex overflow-x-auto border-b border-t-2 border-b-rule border-t-ink sm:mx-0" aria-label="This week">
+            {% for day in week_strip %}
+              {% with day_mdy=day.date|date:'mdy' %}
+              {% if day.count %}<a href="#{{ day_mdy }}"{% else %}<span{% endif %}
+                 class="flex min-w-20 grow basis-0 flex-col gap-0.5 px-3.5 py-3 {% if not forloop.first %}border-l border-rule{% endif %} {% if forloop.first %}bg-accent text-on-accent{% elif day.count %}hover:bg-surface{% endif %}"
+                 {% if forloop.first %}aria-current="date"{% endif %}>
+                <span class="font-mono text-xs/4 tracking-[0.08em] uppercase {% if not forloop.first %}text-quiet{% endif %}">{{ day.date|date:"D" }}</span>
+                <span class="font-display text-name font-extrabold">{{ day.date|date:"j" }}</span>
+                <span class="text-label/4.5 {% if not forloop.first %}text-quiet{% endif %}">{% if day.count %}{{ day.count }} show{{ day.count|pluralize }}{% else %}No shows{% endif %}</span>
+              {% if day.count %}</a>{% else %}</span>{% endif %}
+              {% endwith %}
+            {% endfor %}
+          </nav>
+        {% else %}
+          <div class="border-t-2 border-ink"></div>
+        {% endif %}
 
-      {% endfor %}
+        <div id="map-{{ mdy }}" class="day-map mt-6 rounded-box" style="display:none; height: 380px;"></div>
+        <div id="map-{{ mdy }}-info" class="day-map-info mt-3" style="display:none;"></div>
 
-    </article>
-    <div class="goToTopLink">[<a href="#"><b>go to top</b></a>]</div>
-  {% endfor %}
+        {% if date_events.date in date_messages %}
+          {% for message in date_messages|get_item:date_events.date %}
+            <div class="dateMessage prose-site mt-4 bg-surface px-4 py-3">{{ message|safe }}</div>
+          {% endfor %}
+        {% endif %}
 
-  <div class='noCalMonthLinks' style="margin-top:30px;margin-bottom:30px;">
-    <a href="/{{ first_day_of_last_month|date:'Y-m' }}/{{ geo_query }}">← {{ first_day_of_last_month|nyc_noise_navigation_bar_month }}</a>
-    <a href="/{{ first_day_of_this_month|date:'Y-m' }}/{{ geo_query }}">🗓️ {{ first_day_of_this_month|nyc_noise_navigation_bar_month }}</a>
-    <a href="/{{ first_day_of_next_month|date:'Y-m' }}/{{ geo_query }}">{{ first_day_of_next_month|nyc_noise_navigation_bar_month }} →</a>
+        <div class="flex flex-col">
+          {% for event in date_events.events %}
+            {% event_html event %}
+          {% empty %}
+            <p class="py-5.5 text-detail text-quiet">No shows listed.</p>
+          {% endfor %}
+        </div>
+      </section>
+      {% endwith %}
+    {% endfor %}
+
+    {% if index_page_messages and index_page_messages.post_cal_msg %}
+      <div id="post-cal-msg" class="prose-site mt-10">{{ index_page_messages.post_cal_msg|safe }}</div>
+    {% endif %}
+
+    <nav class="noCalMonthLinks mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-5.5 text-base font-medium" aria-label="Months">
+      <a href="/{{ first_day_of_last_month|date:'Y-m' }}/{{ geo_query }}" class="hover:underline">← {{ first_day_of_last_month|date:"F Y" }}</a>
+      <a href="/{{ first_day_of_this_month|date:'Y-m' }}/{{ geo_query }}" class="link">All of {{ first_day_of_this_month|date:"F" }}</a>
+      <a href="/{{ first_day_of_next_month|date:'Y-m' }}/{{ geo_query }}" class="hover:underline">{{ first_day_of_next_month|date:"F Y" }} →</a>
+    </nav>
   </div>
-
+</div>
 {% endblock content %}

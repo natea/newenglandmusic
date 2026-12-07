@@ -1,20 +1,21 @@
 {% comment %}
-  most of the data- fields below are for the day-map
-  which """self scrapes""" the events and gets their infos and
-  thus creates the map.
-  i.e. event info is not passed to the map in a different way (through some json structure, or some api)
-  but rather simply appear in the html. this could be improved!
+  a show's row in a listing, from the paper artboard "StageHopper — Home (alternative)": the
+  time; the headliner large with the openers after "with"; the venue as a link with its place,
+  how far away it is and its ages; the price on the accent (or FREE); the save bookmark. the
+  row's other link icons and its play buttons, which the drawing leaves out, sit on a quieter
+  line under the show's text, so no listing loses an action. below 640px the row stacks.
 
-  also! note that the event.html template is CACHED on event and venue save()
-  i.e. changing the template below and simply reloading will NOT show you any change
-  unless you re-save the event (or run the management command that re-saves all events)
+  most of the data- fields below are for the day map, which reads the shows from the page's
+  html to build its pins.
 
-  there MIGHT be an advantage to NOT use the cache when DEBUG=True, but it's also
-  useful to see what the cache does in production... TODO, maybe.
+  this template is CACHED on event and venue save(): changing it and reloading shows nothing
+  until the events are re-rendered (`manage.py resave_all_events`). two placeholders are filled
+  at each page view (core/event_actions.py): the icons and bookmark, and the distance, which
+  depend on the visitor.
 {% endcomment %}
 <div
   id="event-{{ event.pk }}"
-  class="event {% if event.is_cancelled %}cancelled{% endif %}"
+  class="event group/event flex flex-col gap-3 border-b border-rule py-5.5 sm:flex-row sm:items-start sm:gap-6 {% if event.is_cancelled %}cancelled{% endif %}"
   data-date="{{ event.starttime|date:'mdy' }}"
   data-starttime="{% if event.starttime_override %}{{ event.starttime_override }}{% else %}{{ event.starttime|date:'g:iA'|lower }}{% endif %}"
   {% if event.venue.exact_latitude is not None and event.venue.exact_longitude is not None %}data-venue-lnglat="{{ event.venue.exact_longitude }},{{ event.venue.exact_latitude }}"{% endif %}
@@ -22,91 +23,66 @@
   data-venue-id="{{ event.venue.pk }}"
   data-is-cancelled="{{ event.is_cancelled }}"
 >
-  <div class="event-time-and-content">
-    <span class="event-time">
-      {% if event.starttime_override %}
-        {{ event.starttime_override }}
-      {% else %}
-        {{ event.starttime|date:"g:iA"|lower }}
-      {% endif %}
-    </span>
-    <span class="event-content">
-      {% if event.preface %}<span class='eventPreface'>{{ event.preface|safe }}&nbsp;</span>{% endif %}
-
-      {% comment %}
-        one link per row, to the event's own page (add-event-pages): the headliner bold and a
-        step larger, the openers after "with", and the show's title as a quiet line above when
-        it says something the names don't (core/artist_names.billing). act names aren't links
-        here; the event page links them to their band and artist pages
-      {% endcomment %}
-      {% spaceless %}
-        {% if title_line %}<span class="event-title-line">{{ title_line }}</span>{% endif %}
-        <a class="event-headline" href="/event/{{ event.pk }}"><b class="event-headliner">{{ headliner }}</b></a>{% if openers %}<span class="event-openers"> with {{ openers|join:", " }}</span>{% endif %}
-      {% endspaceless %}
-
-      {% if event.price %}
-        <span class="price">({{ event.price }})</span>
-      {% endif %}
-
-      {% if event.venue_override %}
-        @ {{ event.venue_override|safe }}
-      {% elif event.venue %}
-        @
-
-        {% if event.age_policy and event.venue.location %}
-          <b>{{ event.venue }}</b> ({{ event.age_policy }}), {{ event.venue.location }}
-        {% elif event.age_policy %}
-          <b>{{ event.venue }}</b> ({{ event.age_policy }})
-        {% elif event.venue.location %}
-          <b>{{ event.venue }}</b>, {{ event.venue.location }}
-        {% else %}
-          <b>{{ event.venue }}</b>
-        {% endif %}
-
-      {% else %}
-        Unknown venue
-      {% endif %}
-
-      {% comment %} "//" only between the parts there are: the links are in their own row {% endcomment %}
-      {% if event.description %}
-        // <span class='eventDescription'>{{ event.description | safe }}</span>
-      {% endif %}
-
-      {% if event.age_policy_emoji or event.venue.accessibility_notes %}
-      // <span class='accessibility'>
-        ACCESS:
-
-        {% if event.age_policy_emoji %}
-          {{ event.age_policy_emoji }}
-        {% endif %}
-
-        {% if event.venue.accessibility_notes %}
-          {{ event.venue.accessibility_notes }}
-        {% endif %}
-      </span>
-      {% endif %}
-
-    </span>
+  <div class="event-time w-time shrink-0 font-mono text-sm/7 font-medium uppercase text-ink">
+    {% if event.starttime_override %}{{ event.starttime_override }}{% else %}{{ event.starttime|date:"g:i A" }}{% endif %}
   </div>
-  <div class="event-ticket">
-    {% if event.ticket_hyperlink %}
-     <span><a href="{{ event.ticket_hyperlink }}" target="_blank" class='ticket'>tix</a></span>
+
+  <div class="event-content flex min-w-0 grow basis-0 flex-col gap-0.5">
+    {% if event.preface %}<div class="eventPreface text-detail text-quiet">{{ event.preface|safe }}</div>{% endif %}
+    {% comment %}
+      one link per row, to the event's own page (add-event-pages): the headliner large, the
+      openers after "with", and the show's title as a quiet line above when it says something
+      the names don't (core/artist_names.billing). act names link from the event's page
+    {% endcomment %}
+    {% if title_line %}<span class="event-title-line font-mono text-xs/4 uppercase tracking-[0.08em] text-quiet">{{ title_line }}</span>{% endif %}
+    <a class="event-headline font-display text-name font-extrabold text-ink hover:underline group-[.cancelled]/event:line-through" href="/event/{{ event.pk }}"><b class="event-headliner font-extrabold">{{ headliner }}</b></a>
+    {% if openers %}<span class="event-openers text-detail text-quiet">with {{ openers|join:", " }}</span>{% endif %}
+    {% if event.is_cancelled %}<span class="font-mono text-xs/4 font-medium uppercase tracking-[0.08em] text-danger">Cancelled</span>{% endif %}
+    {% if event.description %}
+      <div class="eventDescription prose-site mt-1 text-detail text-quiet">{{ event.description|safe }}</div>
+    {% endif %}
+    {% if event.age_policy_emoji or event.venue.accessibility_notes %}
+      <span class="accessibility text-sm text-quiet">Access: {% if event.age_policy_emoji %}{{ event.age_policy_emoji }}{% endif %} {% if event.venue.accessibility_notes %}{{ event.venue.accessibility_notes }}{% endif %}</span>
+    {% endif %}
+    {% comment %}
+      the row's icons (calendar file, google calendar, map, share) and the bookmark, made when a
+      page is rendered, not stored here (core/event_actions.py): on a quiet line of their own
+    {% endcomment %}
+    <div class="mt-2 flex flex-col gap-2">
+      <!--event-icons-->
+      {% comment %}
+        play buttons: spotify's, apple music's, youtube's and bandcamp's for each matched
+        artist. plain links; with javascript, core/js/artist_preview.js opens the player below
+        the row, and only then does anything load from the services
+      {% endcomment %}
+      {% include 'core/artist_previews.html' %}
+    </div>
+  </div>
+
+  <div class="event-venue flex w-full shrink-0 flex-col gap-0.5 sm:w-56 lg:w-venue">
+    {% if event.venue_override %}
+      <span class="text-base/7 font-semibold text-ink">{{ event.venue_override|safe }}</span>
+    {% elif event.venue %}
+      <a href="{{ event.venue.get_absolute_url }}" class="link text-base/7 font-semibold">{{ event.venue }}</a>
+      <span class="text-detail text-quiet">{% spaceless %}
+        {% if event.venue.location %}<span>{{ event.venue.location }}</span>{% endif %}
+        <!--event-distance-->
+        {% if event.age_policy %}<span> · {{ event.age_policy }}</span>{% endif %}
+      {% endspaceless %}</span>
+    {% else %}
+      <span class="text-base/7 text-quiet">Unknown venue</span>
     {% endif %}
   </div>
-  {% comment %}
-    the event's link icons (calendar file, google calendar, map, share, save) go here, in a
-    row of their own. they're made when a page is rendered (core/event_actions.py, through
-    the event_html template tag), not stored with this html, so they can change without
-    re-rendering every stored event, and the save bookmark can show the visitor's own state
-  {% endcomment %}
-  <!--event-actions-->
-  {% comment %}
-    play buttons get a row of their own, below the text and the link icons' row: spotify's,
-    apple music's, youtube's and bandcamp's, for each artist matched on them (bandcamp's from
-    the event's linked acts that have a usable player, even when no other service is on).
-    each is a plain link to the artist's page; with javascript, core/js/artist_preview.js
-    opens the service's player below the row instead, and only then does anything load
-    from spotify, apple, youtube or bandcamp
-  {% endcomment %}
-  {% include 'core/artist_previews.html' %}
+
+  <div class="event-ticket flex shrink-0 items-center gap-4 sm:h-7 sm:w-price sm:justify-end">
+    {% comment %} the price: FREE plainly, otherwise on the accent, a link to tickets when there is one {% endcomment %}
+    {% if event.price and "free" in event.price %}
+      <span class="price font-mono text-label font-medium uppercase text-ink">Free</span>
+    {% elif event.ticket_hyperlink %}
+      <a href="{{ event.ticket_hyperlink }}" target="_blank" rel="noopener" class="ticket price bg-accent px-2 font-mono text-label font-medium uppercase text-on-accent hover:underline">Tix{% if event.price %} {{ event.price }}{% endif %}</a>
+    {% elif event.price %}
+      <span class="price bg-accent px-2 font-mono text-label font-medium uppercase text-on-accent">{{ event.price }}</span>
+    {% endif %}
+    <!--event-save-->
+  </div>
 </div>

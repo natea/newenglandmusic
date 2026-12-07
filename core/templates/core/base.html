@@ -1,4 +1,4 @@
-{% load sass_tags %}
+{% load tailwind_cli %}
 {% load static %}
 {% load get_item %}
 {% load menu_items %}
@@ -11,13 +11,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="msapplication-TileColor" content="#000000">
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#ffffff">
     
     {% include "meta/meta.html" %}
     
-    {# the library's stylesheet first, so core.scss's search-suggest rules win #}
+    {# the library's stylesheet first, so the site's search-suggest rules win (styles/site.css) #}
     <link href="{% static 'core/vendor/accessible-autocomplete/3.0.2/accessible-autocomplete.min.css' %}" rel="stylesheet" type="text/css" />
-    <link href="{% sass_src 'scss/core.scss' %}" rel="stylesheet" type="text/css" />
+    {# built from styles/site.css and styles/tokens.css by `manage.py tailwind build` #}
+    {% tailwind_css %}
     <script src="{% static 'core/js/artist_preview.js' %}" defer></script>
     <script src="{% static 'core/js/saved_shows.js' %}" defer></script>
     <script src="{% static 'core/js/location.js' %}" defer></script>
@@ -66,21 +67,6 @@
     {% endif %}
 
     <script type="text/javascript">
-      function toggleBurgerMenuContents() {
-        const el = document.querySelector('#burgerMenuContents')
-        const burgerMenuIcon = document.querySelector('.burgerColumn a')
-
-        if (el.style.display === 'none') {
-          el.style.display = 'block'
-          burgerMenuIcon.style.rotate = '90deg'
-          burgerMenuIcon.style.marginTop = '3px'
-        } else {
-          el.style.display = 'none'
-          burgerMenuIcon.style.rotate = '0deg'
-          burgerMenuIcon.style.marginTop = '0px'
-        }
-      }
-
       document.addEventListener("DOMContentLoaded", function() {
         const iOSCanInstall = 'standalone' in window.navigator;
         const iOSIsInstalled = window.navigator.standalone === true;
@@ -160,87 +146,103 @@
     {% block head %}{% endblock head %}
 </head>
 
-<body>
+<body class="min-h-screen bg-ground text-ink font-sans antialiased">
     {% include "core/icons.html" %}
-    <div id='mainContainer'>
-      <main>
-          <div class='header'>
-              <div class='row'>
-                  <div class='burgerColumn'>
-                      <a href="javascript:;" onclick="toggleBurgerMenuContents()">☰</a>
-                  </div>
-                  <div class='leftColumn'>
-                      <a href="/"><h1>{{ site_name }}</h1></a>
-                      {% if site_tagline %}<p class="tagline">{{ site_tagline }}</p>{% endif %}
-                  </div>
-                  <div class='rightColumn'>
-                      <div>
-                          {% comment %}
-                            the count comes from core/js/saved_shows.js, from the visitor's cookie
-                          {% endcomment %}
-                          <a href="{% url 'saved_shows' %}" class="saved-count">Saved shows</a>
-                          {% get_header_menu_items as header_menu_items %}
-                          {% for menu_item in header_menu_items %}
-                            {% if menu_item.show_in_header %}
-                              {% if forloop.first %}|{% endif %}
-                              <a href="{{ menu_item.url }}">{{ menu_item.name }}</a>
-                              {% if not forloop.last %}|{% endif %}
-                            {% endif %}
-                          {% endfor %}
-                      </div>
-                  </div>
-              </div>
-              {# search, at the top of every page: suggestions as you type (core/js/search-suggest.js), a plain get form without javascript #}
-              <form class='site-search' method='GET' action='/' role='search'>
-                  <input type='search' name='s' value='{% if search_query %}{{ search_query }}{% endif %}' placeholder='Search bands, artists, venues and shows' aria-label='Search bands, artists, venues and shows' data-suggest>
-                  <input type='submit' value='search'>
-              </form>
-          </div>
-          <div style="display:none;" id='burgerMenuContents'>
-            {% get_all_menu_items as all_menu_items %}
-            {% for menu_item in all_menu_items %}
-              <a href="{{ menu_item.url }}">{{ menu_item.name }}</a><br/>
-            {% endfor %}
-          </div>
+    {% comment %}
+      one header on every page (site-layout): the name, the search box, and four links, each an
+      icon over its label. below 640px the labels hide (kept for screen readers) and the search
+      box takes its own row. from the paper artboards "StageHopper — Home (alternative)" and
+      "Venues — listing"
+    {% endcomment %}
+    <header class="site-header border-b border-rule">
+      <div class="flex flex-wrap items-center gap-x-10 gap-y-3 px-4 py-4 sm:px-8 lg:px-gutter lg:py-5">
+        <a href="/" class="site-name order-1 shrink-0 font-display font-extrabold text-logo text-ink lg:w-68">{{ site_name }}</a>
+        {# search, at the top of every page: suggestions as you type (core/js/search-suggest.js), a plain get form without javascript #}
+        <form class="site-search relative order-3 flex w-full items-center sm:order-2 sm:w-auto sm:flex-1" method="GET" action="/" role="search">
+          <svg class="pointer-events-none absolute left-4 top-1/2 z-10 size-4.5 -translate-y-1/2 text-ink" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" name="s" value="{% if search_query %}{{ search_query }}{% endif %}" placeholder="Search bands, artists, venues and shows" aria-label="Search bands, artists, venues and shows" data-suggest
+                 class="h-11 w-full rounded-box bg-surface pl-10.5 pr-4 text-base text-ink placeholder:text-quiet focus:outline-2 focus:outline-ink">
+          <input type="submit" value="search" class="sr-only">
+        </form>
+        <nav class="site-nav order-2 ml-auto flex shrink-0 items-center gap-5 sm:order-3 sm:gap-8" aria-label="Site">
+          <a href="{% url 'submit_event' %}" class="flex flex-col items-center gap-0.5 text-ink hover:text-link">
+            <svg class="size-5" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span class="max-sm:sr-only text-sm font-medium">Submit a show</span>
+          </a>
+          {% comment %}
+            the count comes from core/js/saved_shows.js, from the visitor's cookie: a number on
+            the accent at the bookmark's corner, and "Saved, 3 shows" for screen readers
+          {% endcomment %}
+          <a href="{% url 'saved_shows' %}" class="saved-link flex flex-col items-center gap-0.5 text-ink hover:text-link" aria-label="Saved">
+            <span class="relative">
+              <svg class="size-5" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>
+              <span class="saved-count absolute -right-2.5 -top-1.5 min-w-4.5 rounded-pill bg-accent px-1 text-center font-mono text-[11px]/4.5 font-medium text-on-accent" hidden></span>
+            </span>
+            <span class="max-sm:sr-only text-sm font-medium" aria-hidden="true">Saved</span>
+          </a>
+          <a href="{% url 'venue_list' %}" class="flex flex-col items-center gap-0.5 text-ink hover:text-link">
+            <svg class="size-5" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V9l8-6 8 6v12M9 21v-7h6v7"/></svg>
+            <span class="max-sm:sr-only text-sm font-medium">Venues</span>
+          </a>
+          <a href="{% url 'act_index' %}" class="flex flex-col items-center gap-0.5 text-ink hover:text-link">
+            <svg class="size-5" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
+            <span class="max-sm:sr-only text-sm font-medium">Bands</span>
+          </a>
+        </nav>
+      </div>
+    </header>
 
-          {% block month_year_header %}{% endblock month_year_header %}
+    <main id="main" class="site-main">
+      {% if messages %}
+      <div class="messages mx-auto flex flex-col gap-2 px-4 pt-6 sm:px-8 lg:px-gutter">
+        {% for message in messages %}
+        <p class="message {{ message.tags }} border-l-4 border-ink bg-surface px-4 py-3 text-detail">{{ message }}</p>
+        {% endfor %}
+      </div>
+      {% endif %}
 
-          {% if messages %}
-          <div class="messages">
-            {% for message in messages %}
-            <p class="message {{ message.tags }}">{{ message }}</p>
-            {% endfor %}
-          </div>
-          {% endif %}
+      {% block month_year_header %}{% endblock month_year_header %}
 
-          {% block content %}{% endblock content %}
+      {% block content %}{% endblock content %}
+    </main>
 
-          {% get_footer_menu_items as all_footer_menu_items %}
-          {% comment %} the privacy link is on every page, as youtube's developer policies ask {% endcomment %}
-          <div id='footer'>
-            <hr>
-            {% for menu_item in all_footer_menu_items %}
-              <a href="{{ menu_item.url }}">{{ menu_item.name }}</a> |
-            {% endfor %}
-            <a href="/privacy">Privacy</a> | <a href="/terms">Terms</a>
-            {# venues' neighborhoods come from openstreetmap, whose license (odbl) asks for this credit #}
-            | <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-          </div>
-      </main>
-    </div>
+    {% get_footer_menu_items as all_footer_menu_items %}
+    {% get_all_menu_items as all_menu_items %}
+    {% comment %}
+      the footer: the editors' pages (what the burger menu held), privacy (on every page, as
+      youtube's developer policies ask), terms, the openstreetmap credit, and the name with its
+      tagline (site-identity)
+    {% endcomment %}
+    <footer id="footer" class="site-footer mt-16 border-t border-rule">
+      <div class="flex flex-col gap-6 px-4 py-10 sm:px-8 lg:flex-row lg:items-start lg:justify-between lg:px-gutter">
+        <div class="flex flex-col gap-1">
+          <a href="/" class="font-display text-xl font-extrabold tracking-tight text-ink">{{ site_name }}</a>
+          {% if site_tagline %}<p class="tagline text-sm text-quiet">{{ site_tagline }}</p>{% endif %}
+        </div>
+        <nav class="flex max-w-3xl flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="More">
+          {% for menu_item in all_menu_items %}
+            <a href="{{ menu_item.url }}" class="text-ink underline-offset-3 hover:underline">{{ menu_item.name }}</a>
+          {% endfor %}
+          <a href="/privacy" class="text-ink underline-offset-3 hover:underline">Privacy</a>
+          <a href="/terms" class="text-ink underline-offset-3 hover:underline">Terms</a>
+          {# venues' neighborhoods come from openstreetmap, whose license (odbl) asks for this credit #}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" class="text-quiet underline-offset-3 hover:underline">© OpenStreetMap contributors</a>
+        </nav>
+      </div>
+    </footer>
 
-    <div style="display:none;" id="iosPWAPrompt">
-      <div id='x'>[X]</div>
+    <div style="display:none;" id="iosPWAPrompt" class="fixed inset-x-4 bottom-4 z-50 rounded-box bg-ink p-4 pr-10 text-sm text-on-ink">
+      <button type="button" id='x' class="absolute right-3 top-2 text-lg" aria-label="Close">×</button>
 
       <b>INSTALL {{ site_name|upper }}</b>:<br/>
 
       tap
 
-      <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><title>Share</title><path fill="#ffffff" d="M48.883,22.992L61.146,10.677L61.146,78.282C61.146,80.005 62.285,81.149 64,81.149C65.715,81.149 66.854,80.005 66.854,78.282L66.854,10.677L79.117,22.992C79.693,23.57 80.256,23.853 81.114,23.853C81.971,23.853 82.534,23.57 83.11,22.992C84.25,21.848 84.25,20.125 83.11,18.981L65.997,1.794C65.715,1.511 65.421,1.215 65.139,1.215C64.563,0.932 63.718,0.932 62.861,1.215C62.579,1.498 62.285,1.498 62.003,1.794L44.89,18.981C43.75,20.125 43.75,21.848 44.89,22.992C46.029,24.149 47.744,24.149 48.883,22.992ZM103.936,35.32L81.114,35.32L81.114,41.053L103.936,41.053L103.936,121.27L24.064,121.27L24.064,41.053L46.886,41.053L46.886,35.32L24.064,35.32C20.928,35.32 18.355,37.904 18.355,41.053L18.355,121.27C18.355,124.419 20.928,127.003 24.064,127.003L103.936,127.003C107.072,127.003 109.645,124.419 109.645,121.27L109.645,41.053C109.645,37.891 107.072,35.32 103.936,35.32Z"></path></svg>
+      <svg class="inline size-4 align-text-bottom" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><title>Share</title><path fill="currentColor" d="M48.883,22.992L61.146,10.677L61.146,78.282C61.146,80.005 62.285,81.149 64,81.149C65.715,81.149 66.854,80.005 66.854,78.282L66.854,10.677L79.117,22.992C79.693,23.57 80.256,23.853 81.114,23.853C81.971,23.853 82.534,23.57 83.11,22.992C84.25,21.848 84.25,20.125 83.11,18.981L65.997,1.794C65.715,1.511 65.421,1.215 65.139,1.215C64.563,0.932 63.718,0.932 62.861,1.215C62.579,1.498 62.285,1.498 62.003,1.794L44.89,18.981C43.75,20.125 43.75,21.848 44.89,22.992C46.029,24.149 47.744,24.149 48.883,22.992ZM103.936,35.32L81.114,35.32L81.114,41.053L103.936,41.053L103.936,121.27L24.064,121.27L24.064,41.053L46.886,41.053L46.886,35.32L24.064,35.32C20.928,35.32 18.355,37.904 18.355,41.053L18.355,121.27C18.355,124.419 20.928,127.003 24.064,127.003L103.936,127.003C107.072,127.003 109.645,124.419 109.645,121.27L109.645,41.053C109.645,37.891 107.072,35.32 103.936,35.32Z"></path></svg>
 
       + "add to home screen"<br/>
 
-      <span style="font-size:0.85rem">(v fast now, worth it)</span>
+      <span class="text-quiet">(v fast now, worth it)</span>
     </div>
 </body>
 
