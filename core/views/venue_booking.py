@@ -10,7 +10,7 @@ from django.shortcuts import render
 
 from core.models import Venue
 from core.opengraph import get_meta
-from core.views.venue_page import venue_with_a_page, yes_no
+from core.views.venue_page import head_context, venue_with_a_page, yes_no
 
 # the sheet's booking types are its editors' shorthand; each gets a line a stranger can read
 # (wording approved by the owner, 2026-11-16). "unknown" is never shown
@@ -63,7 +63,7 @@ def venue_booking(request, slug):
         request,
         "core/venue_booking.html",
         {
-            "venue": venue,
+            **head_context(request, venue),
             "tab": "artists",
             "statement": open_booking_statement(venue),
             "booking_type": kind,

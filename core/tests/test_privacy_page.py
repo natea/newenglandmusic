@@ -1,5 +1,7 @@
 from django.test import TestCase
 
+from core.tests.page_parts import footer, links
+
 
 class PrivacyPageTestCase(TestCase):
     def test_privacy_page(self):
@@ -30,6 +32,6 @@ class PrivacyPageTestCase(TestCase):
         for url in ("/", "/saved", "/submit-event", "/privacy"):
             with self.subTest(url=url):
                 response = self.client.get(url)
-                self.assertContains(response, '<a href="/privacy">Privacy</a>')
+                self.assertIn(("/privacy", "Privacy"), links(footer(response.content.decode())))
                 self.assertContains(response, 'href="https://www.openstreetmap.org/copyright"')
                 self.assertContains(response, "© OpenStreetMap contributors")

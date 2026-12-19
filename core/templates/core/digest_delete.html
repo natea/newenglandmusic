@@ -1,12 +1,13 @@
-{% extends 'core/base.html' %}
-
-{% block content %}
-  <div id='maincontent' class='static_page digestPage'>
-    <h1 class="digestTab">Delete your account</h1>
-    <form method="post" action="{% url 'digest_delete' %}" class="digestCard">
-      {% csrf_token %}
-      <p>This deletes {{ subscriber.email }}, your choices and any sign-in codes, and stops the weekly email. It can't be undone.</p>
-      <p><button type="submit">Delete everything</button> <a href="{% url 'digest_preferences' %}">Keep my account</a></p>
-    </form>
-  </div>
-{% endblock %}
+{% extends 'core/text_page.html' %}
+{% block crumbs %}<li aria-hidden="true" class="text-quiet">/</li><li><a href="{% url 'digest_signup' %}" class="link">Weekly email</a></li>{% endblock crumbs %}
+{% block crumb %}Delete your account{% endblock crumb %}
+{% block page_title %}Delete your account{% endblock page_title %}
+{% block page_body %}
+<div class="digestPage flex flex-col gap-6">
+  <form method="post" action="{% url 'digest_delete' %}" class="digestCard form-site flex flex-col gap-4 text-base">
+    {% csrf_token %}
+    <p>This deletes {{ subscriber.email }}, your choices and any sign-in codes, and stops the weekly email. It can't be undone.</p>
+    <p class="flex flex-wrap items-center gap-4"><button type="submit" class="rounded-pill bg-danger px-5 py-2 text-sm font-medium text-on-ink">Delete everything</button> <a href="{% url 'digest_preferences' %}" class="link text-detail font-medium">Keep my account</a></p>
+  </form>
+</div>
+{% endblock page_body %}

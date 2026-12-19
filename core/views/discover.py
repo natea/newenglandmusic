@@ -123,6 +123,26 @@ def order_deck(cards):
     return ordered
 
 
+# "Your picks" lists this many of the visitor's saved shows; "See all saved shows" has the rest
+PICKS_SHOWN = 5
+
+
+def saved_picks(request):
+    """the visitor's saved shows still to come, soonest first, as the saved shows page finds them"""
+    saved = parse_saved(request.COOKIES.get(COOKIE_NAME))
+    if not saved:
+        return []
+    picks = list(
+        # Event.objects: approved events only
+        Event.objects.select_related("venue")
+        .filter(new_england_q(prefix="venue__"), pk__in=saved, starttime__gte=beginning_of_day(get_current_new_york_datetime()))
+        .order_by("starttime", "same_time_order_override")
+    )
+    for event in picks:
+        name_venue(event)
+    return picks
+
+
 @never_cache
 def discover(request):
     # the filter first, so a request that redirects never builds the deck
@@ -131,11 +151,15 @@ def discover(request):
         # the redirect target has the filter in its url, so it can't redirect again
         return HttpResponseRedirect(f"{request.path}?{geo_filter.query_string}")
     cards = order_deck(deck_cards(request, geo_filter))
+    picks = saved_picks(request)
     response = render(
         request,
         "core/discover.html",
         {
             "cards": cards,
+            # "Your picks": the shows to come that the visitor saved, the first five listed
+            "picks": picks[:PICKS_SHOWN],
+            "picks_count": len(picks),
             **geo_filter_context(geo_filter),
             "meta": get_meta(
                 url=request.path, title=f"Discover bands | {settings.SITE_NAME}",

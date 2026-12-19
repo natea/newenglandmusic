@@ -131,9 +131,9 @@ class ActsTestCase(ScopeTestCase):
     def test_next_show_in_the_search_results(self):
         band = Band.objects.create(name="Belly")
         self.act_show(band, self.new_york, days=2)
-        self.assertNotContains(self.client.get("/", {"s": "belly"}), 'class="index-next"')
+        self.assertNotContains(self.client.get("/", {"s": "belly"}), 'class="index-next')
         self.act_show(band, self.vermont, days=5)
-        self.assertContains(self.client.get("/", {"s": "belly"}), 'class="index-next"')
+        self.assertContains(self.client.get("/", {"s": "belly"}), 'class="index-next')
 
     def test_discover(self):
         band = Band.objects.create(name="Outsiders")

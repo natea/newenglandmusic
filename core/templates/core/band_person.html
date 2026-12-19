@@ -1,0 +1,9 @@
+{% comment %}
+  one member on a band's page (band.html): their headshot, or their initial in a grey circle, the
+  name linking to their page, and their role and years at the right
+{% endcomment %}
+<li class="flex items-center gap-3.5 border-t border-rule py-2.5 text-[15px]/6">
+  {% if headshot %}<img src="{{ headshot.src }}" alt="" width="48" height="48" loading="lazy" class="size-10 shrink-0 rounded-full bg-surface object-cover">{% else %}<span class="act-headshot-slot flex size-10 shrink-0 items-center justify-center rounded-full bg-rule font-semibold text-ink" aria-hidden="true">{{ artist.name|first|upper }}</span>{% endif %}
+  <a href="{{ artist.get_absolute_url }}" class="link min-w-0 grow basis-0 font-semibold">{{ artist.name }}</a>
+  {% if role or years %}<span class="text-right text-quiet">{% if role %}<span class="act-role">{{ role }}</span>{% endif %}{% if years %}{% if role %} · {% endif %}<span class="act-years">{{ years }}</span>{% endif %}</span>{% endif %}
+</li>

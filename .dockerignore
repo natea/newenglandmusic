@@ -14,3 +14,6 @@ __pycache__
 staticfiles
 *.dump
 *.sqlite3
+# tailwind's downloaded program and the stylesheet it built: the image fetches and builds its own
+**/.django_tailwind_cli
+core/static/core/css/site.css

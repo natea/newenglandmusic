@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 
 from core.models import Event, Venue
+from core.tests.page_parts import footer, header, links, one, select, text
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
@@ -54,23 +55,29 @@ class DefaultsTestCase(SimpleTestCase):
 
 @override_settings(SITE_NAME="StageHopper", SITE_TAGLINE="Live music across New England")
 class TheSiteIsNamedTestCase(TestCase):
-    """The site is named StageHopper; the masthead carries a tagline"""
+    """The site is named StageHopper; the footer carries the tagline, the header the name alone"""
 
     def test_the_masthead_and_title(self):
         response = self.client.get("/")
-        self.assertContains(response, "<h1>StageHopper</h1>")
+        html = response.content.decode()
+        name = one(html, "header.site-header .site-name")
+        self.assertEqual((name.get("href"), text(name)), ("/", "StageHopper"))
         self.assertContains(response, "<title>StageHopper</title>")
         self.assertContains(response, '<meta property="og:title" content="StageHopper">')
 
     def test_the_default_tagline(self):
-        response = self.client.get("/")
-        self.assertContains(response, '<h1>StageHopper</h1></a>\n                      <p class="tagline">Live music across New England</p>')
+        html = self.client.get("/").content.decode()
+        bottom = footer(html)
+        self.assertEqual([text(p) for p in select(bottom, ".tagline")], ["Live music across New England"])
+        self.assertIn(("/", "StageHopper"), links(bottom))
+        # the header shows the name alone
+        self.assertNotIn("Live music across New England", text(header(html)))
 
     @override_settings(SITE_TAGLINE=" ")
     def test_no_tagline(self):
         response = self.client.get("/")
-        self.assertContains(response, "<h1>StageHopper</h1>")
-        self.assertNotContains(response, 'class="tagline"')
+        self.assertIn(("/", "StageHopper"), links(footer(response.content.decode())))
+        self.assertNotContains(response, 'class="tagline')
 
     def test_an_events_calendar_entry(self):
         venue = Venue.objects.create(name=f"venue {uuid.uuid4()}", city_town="Boston", state="MA")
@@ -82,7 +89,7 @@ class TheSiteIsNamedTestCase(TestCase):
 @override_settings(SITE_NAME="Boston Shows")
 class ANameFromTheSettingTestCase(TestCase):
     def test_a_name_from_the_setting(self):
-        self.assertContains(self.client.get("/"), "<h1>Boston Shows</h1>")
+        self.assertEqual(text(one(self.client.get("/").content.decode(), "header .site-name")), "Boston Shows")
         admin_user = get_user_model().objects.create_superuser("editor", "editor@example.org", "x")
         self.client.force_login(admin_user)
         self.assertContains(self.client.get("/admin/"), "Boston Shows")
@@ -193,7 +200,10 @@ class TermsAndPrivacyTestCase(TestCase):
     """The site has a terms page; the privacy page says how email addresses are handled"""
 
     def test_the_footer(self):
-        self.assertContains(self.client.get("/"), '<a href="/privacy">Privacy</a> | <a href="/terms">Terms</a>')
+        found = links(footer(self.client.get("/").content.decode()))
+        self.assertIn(("/privacy", "Privacy"), found)
+        self.assertIn(("/terms", "Terms"), found)
+        self.assertLess(found.index(("/privacy", "Privacy")), found.index(("/terms", "Terms")))
 
     def test_the_terms_page(self):
         response = self.client.get("/terms")

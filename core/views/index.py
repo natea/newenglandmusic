@@ -6,6 +6,7 @@ from django.http import HttpResponseNotFound, HttpResponseRedirect
 from django.shortcuts import render
 
 from ..calendar_feeds import subscribe_links
+from ..location import location_from_request
 from ..geo_filters import (
     CookieAction,
     apply_cookie_action,
@@ -56,10 +57,30 @@ def _get_calendar_dates(month_datetime):
             "date": date,
             "is_current_page_month": date.month == month_datetime.month,
             "is_today": date.date() == current_datetime.date(),
+            # faint in the rail's calendar, as the home artboard draws the days gone by
+            "is_past": date.date() < current_datetime.date(),
         }
         date_events.append(date_event_object)
 
     return date_events
+
+
+def week_strip(grouped_events_as_list):
+    """
+    the seven days from the first listed one, each with its count of shows, for the strip
+    under the listing's heading (site-layout). the counts come from the events already grouped
+    by day, so they follow the filters and cost no query
+    """
+    return [{"date": day["date"], "count": len(day["events"])} for day in grouped_events_as_list[:7]]
+
+
+def count_place(geo_filter, location):
+    """where the count line says the shows are: near the visitor, in an area, or everywhere"""
+    if location is not None:
+        return f"near {location.label.split(',')[0]}"
+    if geo_filter:
+        return "in " + " / ".join(area.label for area in geo_filter.areas)
+    return "across New England"
 
 
 def group_events_by_date(events):
@@ -182,11 +203,18 @@ def _get_events_page_for_month(
         events_start_time, events_end_time
     )
 
+    location = location_from_request(request)
+    today = get_current_new_york_datetime().date()
     response = render(
         request,
         "core/index.html",
         {
             "is_index": is_index,
+            "today": today,
+            "location": location,
+            "week_strip": week_strip(grouped_events_as_list) if is_index else [],
+            "count_place": count_place(geo_filter, location),
+            "listed_count": sum(len(day["events"]) for day in grouped_events_as_list),
             **geo_filter_context(geo_filter),
             "geo_query": geo_query,
             "calendar_links": subscribe_links(geo_filter),

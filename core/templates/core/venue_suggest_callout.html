@@ -1,0 +1,13 @@
+{% comment %}
+  "Missing a venue?" at the foot of the venue list's rail. it links to the suggestion page by
+  url name (suggest_venue, which add-venue-suggestions adds); until that page exists the name
+  doesn't resolve and this renders nothing. drawn as the venue page's "Want to play here?" box
+{% endcomment %}
+{% url 'suggest_venue' as suggest_venue_url %}
+{% if suggest_venue_url %}
+  <aside class="venue-suggest flex flex-col gap-2.5 rounded-xl bg-surface p-5" aria-labelledby="venue-suggest-head">
+    <h2 id="venue-suggest-head" class="font-display text-xl/6.5 font-bold tracking-[-0.01em]">Missing a venue?</h2>
+    <p class="text-detail text-quiet">Know a room that books live music and isn't listed? Tell us and we'll add it.</p>
+    <a class="link text-detail font-semibold" href="{{ suggest_venue_url }}">Suggest a venue <span aria-hidden="true">→</span></a>
+  </aside>
+{% endif %}

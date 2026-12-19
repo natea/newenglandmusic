@@ -1,9 +1,10 @@
-{% extends 'core/base.html' %}
+{% extends 'core/text_page.html' %}
+{% comment %} an editors' page (core/views/static_page.py): their rich text, in .prose-site {% endcomment %}
 
-{% block content %}
-  <div id='maincontent' class='static_page'>
-    <h1>{{ page_obj.title }}</h1>
-
+{% block crumb %}{{ page_obj.title }}{% endblock crumb %}
+{% block page_title %}{{ page_obj.title }}{% endblock page_title %}
+{% block page_body %}
+  <div id="maincontent" class="static_page prose-site">
     {{ page_obj.content|safe }}
   </div>
-{% endblock %}
+{% endblock page_body %}

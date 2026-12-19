@@ -4,6 +4,7 @@ from core.calendar_feeds import event_uid
 from core.geo_filters import COOKIE_NAME as GEO_COOKIE
 from core.models import Event, GeoArea, Venue
 from core.tests.geo_fixture import load_geo_fixture
+from core.tests.page_parts import select, text
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from icalendar import Calendar
@@ -198,4 +199,5 @@ class SubscribeLinksTestCase(TestCase):
         response = self.client.get("/")
         links = response.context["calendar_links"]
         self.assertTrue(links["url"].endswith("/calendar.ics"))
-        self.assertContains(response, "<summary>Subscribe to this calendar</summary>", html=False)
+        summary = select(response.content.decode(), "details.calendarSubscribe summary")
+        self.assertEqual([text(element) for element in summary], ["Subscribe to this calendar"])

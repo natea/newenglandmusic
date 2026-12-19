@@ -1,0 +1,51 @@
+{% comment %}
+  the head both of a venue's views share (core/views/venue_page.py, head_context), from the paper
+  artboard "Venue — page": breadcrumbs, the name, one line of facts (the room, the place, its
+  sub-region, how far from the visitor, ages), the genres as pills, "Website" and
+  "Directions" (out to google maps: no map is drawn here), then the two tabs
+{% endcomment %}
+<nav aria-label="Breadcrumb" class="text-sm">
+  <ol class="flex flex-wrap gap-2.5">
+    <li><a href="/" class="link">Home</a></li>
+    <li aria-hidden="true" class="text-quiet">/</li>
+    <li><a href="{% url 'venue_list' %}" class="link">Venues</a></li>
+    {% if area %}
+      <li aria-hidden="true" class="text-quiet">/</li>
+      <li><a href="{% url 'venue_list' %}?metro={{ area.slug }}" class="link">{{ area_label }}</a></li>
+    {% endif %}
+    <li aria-hidden="true" class="text-quiet">/</li>
+    {% if tab == "artists" %}
+      <li><a href="{% url 'venue_page' venue.slug %}" class="link">{{ venue.name }}</a></li>
+      <li aria-hidden="true" class="text-quiet">/</li>
+      <li aria-current="page">For artists</li>
+    {% else %}
+      <li aria-current="page">{{ venue.name }}</li>
+    {% endif %}
+  </ol>
+</nav>
+
+<div class="flex flex-col gap-6 pb-7 pt-8 lg:flex-row lg:items-end lg:justify-between">
+  <div class="flex min-w-0 flex-col gap-3">
+    <h1 id="venue-name" class="font-display text-display-sm font-extrabold wrap-anywhere sm:text-display">{{ venue.name }}</h1>
+    <p class="venue-facts text-lg/7 text-quiet">
+      {% if room %}<span class="font-semibold text-ink">{{ room }}</span>{% if place %} · {% endif %}{% endif %}{{ place }}{% if area %} · <a class="link" href="/?metro={{ area.slug }}">{{ area_label }}</a>{% endif %}{% if distance %} · {{ distance }}{% endif %}{% if venue.age_policy %} · {{ venue.age_policy }}{% endif %}
+    </p>
+    {% if genre_pills %}
+      <ul class="venue-genres flex flex-wrap gap-2" aria-label="Genres">
+        {% for genre in genre_pills %}<li class="rounded-pill border border-rule px-3 py-1.25 text-sm font-medium">{{ genre }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+  {% if venue.website or venue.google_maps_link %}
+    <div class="flex shrink-0 flex-wrap gap-3">
+      {% if venue.website %}
+        <a class="venue-website rounded-pill border border-ink px-5 py-2.5 text-detail/6 font-semibold text-ink hover:bg-surface" href="{{ venue.website }}" target="_blank" rel="noopener">Website<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens another site)</span></a>
+      {% endif %}
+      {% if venue.google_maps_link %}
+        <a class="venue-directions rounded-pill bg-ink px-5 py-2.5 text-detail/6 font-semibold text-on-ink" href="{{ venue.google_maps_link }}" target="_blank" rel="noopener">Directions<span aria-hidden="true"> ↗</span><span class="sr-only"> (Google Maps, opens another site)</span></a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+{% include 'core/venue_tabs.html' %}

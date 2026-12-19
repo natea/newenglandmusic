@@ -5,6 +5,7 @@ from core.models import Event, Venue
 from core.tests.new_england_fixture import new_england_venue
 from core.saved_shows import COOKIE_NAME, MAX_SAVED, format_saved, parse_saved
 from core.tests.geo_fixture import load_geo_fixture
+from core.tests.page_parts import header, one, select, text
 from core.utils_datemath import beginning_of_day, get_current_new_york_datetime
 from django.test import SimpleTestCase, TestCase, override_settings
 
@@ -148,7 +149,7 @@ class SaveLinkRenderTestCase(TestCase):
 
     def test_bookmark_is_a_form_on_the_page_not_in_the_stored_html(self):
         stored = Event.objects.get(pk=self.show.pk).baked_html_template
-        self.assertIn("<!--event-actions-->", stored)
+        self.assertIn("<!--event-save-->", stored)
         self.assertNotIn('class="save', stored)
         html = self.client.get("/").content.decode()
         self.assertIn(
@@ -158,7 +159,13 @@ class SaveLinkRenderTestCase(TestCase):
     def test_header_link_on_every_page(self):
         for path in ("/", "/saved"):
             response = self.client.get(path)
-            self.assertContains(response, '<a href="/saved" class="saved-count">Saved shows</a>', msg_prefix=path)
+            link = one(header(response.content.decode()), "a.saved-link")
+            self.assertEqual(link.get("href"), "/saved", path)
+            # the name screen readers hear until the script counts the cookie, and the badge
+            # it fills, hidden while there's nothing to count
+            self.assertEqual(link.get("aria-label"), "Saved", path)
+            badge = one(link, ".saved-count")
+            self.assertEqual((text(badge), badge.get("hidden")), ("", ""), path)
             self.assertContains(response, "core/js/saved_shows.js", msg_prefix=path)
 
 
@@ -205,6 +212,7 @@ class SavedMapRenderTestCase(TestCase):
     def test_day_map_links_unchanged_on_the_listing(self):
         self.show(venue=self.located)
         response = self.client.get("/")
-        self.assertContains(response, f'data-date="{self.tomorrow:%m%d%y}" style="color:white;background:green;">SHOW MAP</a>')
+        link = one(response.content.decode(), f'a[data-date="{self.tomorrow:%m%d%y}"]')
+        self.assertEqual((link.get("href"), text(link)), ("#", "Show on map"))
         # no page-wide toggle (the map script itself mentions data-map="all")
         self.assertNotContains(response, '<a href="#" data-map="all"')

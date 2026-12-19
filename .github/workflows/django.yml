@@ -47,9 +47,10 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run Tests
         run: |
-          # the compiled css is git-ignored, and the browser tests check sizes it sets
-          # (the youtube player's 200px minimum)
-          python manage.py compilescss
+          # the built css is git-ignored, and the browser tests check sizes it sets (the youtube
+          # player's 200px minimum): tailwind's standalone program is fetched here, at its pinned
+          # version (TAILWIND_CLI_VERSION), and builds it
+          python manage.py tailwind build
           python manage.py test
         env:
           DATABASE_URL: "postgres://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@${{ env.POSTGRES_HOST }}:${{ env.POSTGRES_PORT }}/${{ env.POSTGRES_DB }}"

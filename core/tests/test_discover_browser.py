@@ -226,7 +226,13 @@ class PickerTestCase(DeckBrowserTestCase):
         self.assertEqual(sorted(int(i) for i in self.cookie().split(",")), sorted([first, third]))
         self.assertEqual(page.locator(".picker").count(), 0)
         self.assertEqual(self.shown(page), "Cheap Trick")
-        self.assertEqual(page.inner_text("a.saved-count"), "Saved shows (2)")
+        self.assertEqual(page.get_attribute("a.saved-link", "aria-label"), "Saved, 2 shows")
+        # "Your picks" follows, in date order, with the count
+        self.assertEqual(page.inner_text(".picks-count"), "2 shows saved")
+        picks = page.locator(".picks-list li")
+        self.assertEqual([picks.nth(n).get_attribute("data-event-id") for n in range(picks.count())], [str(first), str(third)])
+        self.assertIn("Belly", picks.nth(0).inner_text())
+        self.assertFalse(page.locator(".picks-empty").is_visible())
 
     def test_the_saved_shows_page_lists_them(self):
         page = self.open_picker()

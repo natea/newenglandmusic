@@ -1,59 +1,100 @@
 {% extends 'core/base.html' %}
-{% load sass_tags %}
+
 
 {% block head %}
-  <link href="{% sass_src 'scss/venue.scss' %}" rel="stylesheet" type="text/css" />
   <link rel="canonical" href="{{ canonical }}">
 {% endblock head %}
 
 {% block content %}
 {% comment %}
-  a venue's own page (add-venue-pages, core/views/venue_page.py): the room's show bill, the
-  gig-poster column chosen in the design round (.impeccable/mocks/decision/poster-column.html)
+  a venue's own page (add-venue-pages, core/views/venue_page.py), from the paper artboard "Venue
+  — page": the shared head (core/venue_head.html), then the bill, each night under a date
+  block with "Tonight" on the accent, beside what fans and musicians need to know as a fact
+  table, and "Want to play here?" when the venue takes open bookings. the artboard's small map
+  is left out: google's places terms aren't settled, so "Directions" links out instead.
 {% endcomment %}
-<article class="act venue-page" aria-labelledby="venue-name">
-  <h1 class="act-tab" id="venue-name">{{ venue.name }}</h1>
-  {% include 'core/venue_tabs.html' %}
-  <div class="act-card">
-    <p class="venue-facts">
-      <span>{% if room %}<b>{{ room }}</b>{% if place %} · {% endif %}{% endif %}{{ place }}{% if area %} · <a href="/?metro={{ area.slug }}">{{ area_label }}</a>{% endif %}{% if venue.google_maps_link %} · <a href="{{ venue.google_maps_link }}" target="_blank" rel="noopener">Map<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (Google Maps, opens another site)</span></a>{% endif %}</span>
-      {% if venue.genre_notes %}<span class="venue-books">{{ venue.genre_notes|truncatechars:80 }}</span>{% endif %}
-      {% if booking_link %}<a class="venue-book" href="{{ booking_link }}">Open booking ›</a>{% endif %}
-    </p>
+<article class="venue-page flex flex-col px-4 pb-18 pt-6 sm:px-8 lg:px-gutter" aria-labelledby="venue-name">
+  {% include 'core/venue_head.html' %}
 
-    {% if bill %}
-      <div class="venue-bill-head">
-        <h2>The bill</h2>
-        <span>{{ bill|length }} show{{ bill|length|pluralize }}{% with last=bill|last %} through {{ last.event.starttime|date:"F" }}{% endwith %}</span>
-      </div>
-      <ol class="venue-bill">
-        {% for night in bill %}
-          <li class="venue-night{% if night.tonight %} is-tonight{% endif %}{% if night.event.is_cancelled %} is-cancelled{% endif %}">
-            <a href="/event/{{ night.event.pk }}">
-              <span class="venue-date"><b>{{ night.event.starttime|date:"j" }}</b><span>{{ night.event.starttime|date:"D M"|lower }}</span>{% if night.tonight %}<span class="venue-today">today</span>{% endif %}</span>
-              <span class="venue-acts"><b>{{ night.headliner }}</b>{% if night.openers %}<span class="venue-with">with {{ night.openers|join:", " }}</span>{% endif %}{% if night.event.is_cancelled %}<span class="venue-with">cancelled</span>{% endif %}</span>
-              <span class="venue-time">{% if night.event.starttime_override %}{{ night.event.starttime_override }}{% else %}{{ night.event.starttime|time:"g:i a" }}{% endif %}</span>
-            </a>
-          </li>
-        {% endfor %}
-      </ol>
-    {% else %}
-      <p class="venue-none">No upcoming shows listed.</p>
-    {% endif %}
+  <div class="flex flex-col gap-12 pt-9 lg:flex-row lg:gap-18">
+    <section class="flex min-w-0 grow basis-0 flex-col" aria-labelledby="the-bill">
+      {% if bill %}
+        <div class="venue-bill-head flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 pb-3">
+          <h2 id="the-bill" class="scroll-mt-4 font-display text-section font-bold">The bill</h2>
+          <span class="text-detail/6 text-quiet">{{ bill|length }} show{{ bill|length|pluralize }}{% with last=bill|last %} through {{ last.event.starttime|date:"F" }}{% endwith %}</span>
+        </div>
+        <ol class="venue-bill border-b border-rule">
+          {% for night in bill %}
+            <li class="venue-night{% if night.tonight %} is-tonight{% endif %}{% if night.event.is_cancelled %} is-cancelled{% endif %} border-t border-rule first:border-t-2 first:border-ink">
+              <a href="/event/{{ night.event.pk }}" class="group/night flex items-center gap-4 py-4.5 sm:gap-6">
+                {# the date block: the day large, the weekday and month in small caps #}
+                <span class="venue-date flex w-16 shrink-0 flex-col">
+                  <span class="font-display text-[32px]/8.5 font-extrabold tracking-[-0.02em] text-ink">{{ night.event.starttime|date:"j" }}</span>
+                  <span class="font-mono text-xs/4 uppercase tracking-[0.08em] text-quiet">{{ night.event.starttime|date:"D M" }}</span>
+                </span>
+                <span class="venue-acts flex min-w-0 grow basis-0 flex-col gap-0.5">
+                  <span class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span class="venue-headliner font-display text-name font-bold text-ink group-hover/night:text-link{% if night.event.is_cancelled %} line-through{% endif %}">{{ night.headliner }}</span>
+                    {% if night.tonight %}<span class="venue-today rounded-sm bg-accent px-2 text-label font-semibold text-on-accent">Tonight</span>{% endif %}
+                  </span>
+                  {% if night.openers %}<span class="venue-with text-detail text-quiet">with {{ night.openers|join:", " }}</span>{% endif %}
+                  {% if night.event.is_cancelled %}<span class="venue-cancelled text-detail font-semibold text-danger">Cancelled</span>{% endif %}
+                </span>
+                <span class="flex shrink-0 flex-col items-end gap-0.5 sm:flex-row sm:gap-6">
+                  <span class="venue-time text-right text-detail text-quiet sm:w-18">{% if night.event.starttime_override %}{{ night.event.starttime_override }}{% else %}{{ night.event.starttime|time:"g:i A" }}{% endif %}</span>
+                  {% if night.event.price %}<span class="venue-price text-right text-detail font-semibold text-ink sm:w-18">{% if "free" in night.event.price %}Free{% else %}{{ night.event.price }}{% endif %}</span>{% endif %}
+                </span>
+              </a>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <h2 id="the-bill" class="sr-only">Shows</h2>
+        <p class="venue-none text-base text-quiet">No upcoming shows listed.</p>
+      {% endif %}
+    </section>
 
-    {% if playing_here %}
-      <h2 id="playing-here">Playing here</h2>
-      <dl class="act-fields venue-fields">
-        {% for label, value, url in playing_here %}<dt>{{ label }}</dt><dd>{% if url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>{% endfor %}
-      </dl>
-    {% endif %}
+    <aside class="flex w-full shrink-0 flex-col gap-7 lg:w-100" aria-label="About {{ venue.name }}">
+      {% if getting_here %}
+        <section class="flex flex-col gap-1" aria-labelledby="getting-here">
+          <h2 id="getting-here" class="label">Getting here</h2>
+          <dl class="venue-fields flex flex-col">
+            {% for label, value, url in getting_here %}
+              <div class="flex gap-4 border-b border-rule py-2.5 last:border-b-0">
+                <dt class="w-27.5 shrink-0 text-detail/6 text-quiet">{{ label }}</dt>
+                <dd class="min-w-0 text-detail/6 font-medium wrap-anywhere">{% if url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>
+              </div>
+            {% endfor %}
+          </dl>
+        </section>
+      {% endif %}
 
-    {% if getting_here %}
-      <h2 id="getting-here">Getting here</h2>
-      <dl class="act-fields venue-fields">
-        {% for label, value, url in getting_here %}<dt>{{ label }}</dt><dd>{% if url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>{% endfor %}
-      </dl>
-    {% endif %}
+      {% if playing_here %}
+        <section class="flex flex-col gap-1" aria-labelledby="playing-here">
+          <h2 id="playing-here" class="label">Playing here</h2>
+          <dl class="venue-fields flex flex-col">
+            {% for label, value, url in playing_here %}
+              <div class="flex gap-4 border-b border-rule py-2.5 last:border-b-0">
+                <dt class="w-27.5 shrink-0 text-detail/6 text-quiet">{{ label }}</dt>
+                <dd class="min-w-0 text-detail/6 font-medium wrap-anywhere">{% if url %}<a class="link" href="{{ url }}" target="_blank" rel="noopener">{{ value }}</a>{% else %}{{ value|linebreaksbr }}{% endif %}</dd>
+              </div>
+            {% endfor %}
+          </dl>
+        </section>
+      {% endif %}
+
+      {% if booking_link %}
+        {# booking itself is on the artist view, one tab away #}
+        <div class="venue-play flex flex-col gap-2.5 rounded-xl bg-surface p-5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="font-display text-xl/6.5 font-bold tracking-[-0.01em]">Want to play here?</h2>
+            <span class="rounded-sm bg-accent px-2 text-label font-semibold text-on-accent">Open booking</span>
+          </div>
+          <p class="text-detail text-quiet">{{ venue.name }} takes open bookings. See how to apply, what they book and their notes.</p>
+          <a class="venue-book link text-detail/6 font-semibold" href="{{ booking_link }}">Booking details for artists <span aria-hidden="true">→</span></a>
+        </div>
+      {% endif %}
+    </aside>
   </div>
 </article>
 {% endblock content %}

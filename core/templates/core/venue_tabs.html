@@ -1,8 +1,8 @@
 {% comment %}
-  the venue's two views, as two links (add-venue-list): the fan page and the artist view,
-  the current one marked. tab: "fans" or "artists"
+  the venue's two views, as two links (add-venue-list): the fan page ("Shows") and the artist
+  view, the current one marked with a heavy underline. tab: "fans" or "artists"
 {% endcomment %}
-<nav class="venue-tabs" aria-label="{{ venue.name }}: views">
-  <a href="{% url 'venue_page' venue.slug %}"{% if tab == "fans" %} aria-current="page"{% endif %}>For fans</a>
-  <a href="{% url 'venue_booking' venue.slug %}"{% if tab == "artists" %} aria-current="page"{% endif %}>For artists</a>
+<nav class="venue-tabs flex gap-8 border-b border-rule" aria-label="{{ venue.name }}: views">
+  <a href="{% url 'venue_page' venue.slug %}"{% if tab == "fans" %} aria-current="page"{% endif %} class="-mb-px py-3 text-base {% if tab == "fans" %}border-b-3 border-ink font-semibold text-ink{% else %}font-medium text-quiet hover:text-ink{% endif %}">Shows</a>
+  <a href="{% url 'venue_booking' venue.slug %}"{% if tab == "artists" %} aria-current="page"{% endif %} class="-mb-px py-3 text-base {% if tab == "artists" %}border-b-3 border-ink font-semibold text-ink{% else %}font-medium text-quiet hover:text-ink{% endif %}">For artists</a>
 </nav>

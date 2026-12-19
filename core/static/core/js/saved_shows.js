@@ -1,5 +1,5 @@
 // saving shows in place (see core/saved_shows.py): each event's bookmark toggles its id in
-// the visitor's saved_shows cookie, newest first, and the header's "Saved shows" link counts
+// the visitor's saved_shows cookie, newest first, and the header's "Saved" link counts
 // them. the page already shows each bookmark's state (core/event_actions.py), and without
 // javascript the bookmark's form saves through the server; this saves without a reload, and
 // keeps every copy of an event in step. listening on document covers the map panel's copies.
@@ -49,8 +49,20 @@
       button.setAttribute("aria-pressed", isSaved ? "true" : "false");
       button.classList.toggle("is-saved", isSaved);
     });
-    document.querySelectorAll("a.saved-count").forEach(function (link) {
-      setText(link, ids.length ? "Saved shows (" + ids.length + ")" : "Saved shows");
+    // the header's count: a number on the accent at the bookmark's corner, hidden at none,
+    // and the link's name for screen readers ("Saved, 3 shows")
+    document.querySelectorAll("a.saved-link").forEach(function (link) {
+      const name = ids.length ? "Saved, " + ids.length + (ids.length === 1 ? " show" : " shows") : "Saved";
+      if (link.getAttribute("aria-label") !== name) {
+        link.setAttribute("aria-label", name);
+      }
+      const badge = link.querySelector(".saved-count");
+      if (badge) {
+        setText(badge, ids.length ? String(ids.length) : "");
+        if (badge.hidden !== !ids.length) {
+          badge.hidden = !ids.length;
+        }
+      }
     });
   }
 

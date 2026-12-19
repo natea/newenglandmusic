@@ -5,7 +5,7 @@ from django.contrib.auth.hashers import make_password
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connection
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from core import preview_data
@@ -146,6 +146,9 @@ class PreviewSettingsTestCase(SimpleTestCase):
 
 
 class DataExportTestCase(TestCase):
+    # the token is read from the environment when settings load, so a local .env's own value
+    # would otherwise decide this test
+    @override_settings(RC_DEVELOPER_INTERNAL_TOKEN="0xdeadbeef")
     def test_the_data_export(self):
         headers = {"Authorization": "Bearer " + "0xdeadbeef"}
         with self.settings(PREVIEW=True):

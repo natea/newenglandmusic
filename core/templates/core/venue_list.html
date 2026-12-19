@@ -1,66 +1,116 @@
 {% extends 'core/base.html' %}
-{% load sass_tags %}
+
+{% load location_form %}
 
 {% block head %}
-  <link href="{% sass_src 'scss/venue_list.scss' %}" rel="stylesheet" type="text/css" />
   <link rel="canonical" href="{{ canonical }}">
 {% endblock head %}
 
 {% block content %}
 {% comment %}
-  the venue list (add-venue-list, core/views/venue_list.py): the index card A to Z, as the act
-  index is, with the place form, a genre filter, and "for artists", the open-bookings filter
+  the venue list (add-venue-list, core/views/venue_list.py), from the paper artboard "Venues —
+  listing" under the shared header: breadcrumbs, the heading with its count line, a rail at the
+  left (where the visitor is, the area filters, genre, and "for artists", the open-bookings
+  filter, then the "Missing a venue?" call-out), and the venues A to Z as rows, each with its
+  upcoming shows and an "Open booking" tag. no map panel: venues have no map yet. below 1024px
+  the rail folds behind "Filters", as the home page's does.
 {% endcomment %}
-<article class="act venue-list" aria-labelledby="venues-name">
-  <h1 class="act-tab" id="venues-name">Venues</h1>
-  <div class="act-card">
-    <div class="venue-list-filters">
-      {% include 'core/geo_filter_form.html' %}
-      <form class="venue-list-genre" method="get" action="{{ request.path }}">
-        {% for name, value in place_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-        {% if open_booking %}<input type="hidden" name="open_booking" value="1">{% endif %}
-        <label>genre
-          <select name="genre" onchange="this.form.submit()">
-            <option value="">Any genre</option>
-            {% for g in genres %}<option value="{{ g }}"{% if g == genre %} selected{% endif %}>{{ g }}</option>{% endfor %}
-          </select>
-        </label>
-        <noscript><button type="submit">filter</button></noscript>
-      </form>
-      <form class="venue-list-artists" method="get" action="{{ request.path }}">
-        <p class="venue-list-artists-head">For artists</p>
-        {% for name, value in place_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-        {% if genre %}<input type="hidden" name="genre" value="{{ genre }}">{% endif %}
-        <label><input type="checkbox" name="open_booking" value="1"{% if open_booking %} checked{% endif %} onchange="this.form.submit()"> Takes open bookings</label>
-        <noscript><button type="submit">filter</button></noscript>
-      </form>
-    </div>
+<div class="venue-list flex flex-col px-4 pb-18 pt-6 sm:px-8 lg:px-gutter">
 
-    <p class="act-meta">{{ count }} venue{{ count|pluralize }}{% if open_booking %} that take open bookings{% endif %}, A to Z</p>
+  <nav aria-label="Breadcrumb" class="text-sm">
+    <ol class="flex flex-wrap gap-2.5">
+      <li><a href="/" class="link">Home</a></li>
+      <li aria-hidden="true" class="text-quiet">/</li>
+      <li aria-current="page">Venues</li>
+    </ol>
+  </nav>
 
-    {% if no_match %}
-      <p class="venue-none">No venues match{% if open_booking %} (only venues marked as taking open bookings are listed){% endif %}. <a href="{{ request.path }}?clear=1">show all</a></p>
-    {% else %}
-      <nav class="index-rail" aria-label="Jump to a letter">
-        {% for letter, has in rail %}{% if has %}<a href="#letter-{% if letter == '#' %}0{% else %}{{ letter }}{% endif %}">{{ letter }}</a>{% else %}<span aria-hidden="true">{{ letter }}</span>{% endif %}{% endfor %}
-      </nav>
-      {% for letter, entries in groups %}
-        {% with anchor=letter|cut:"#"|default:"0" %}
-        <section class="venue-letter" id="letter-{{ anchor }}" aria-labelledby="letter-{{ anchor }}-head">
-          <h2 class="venue-initial" id="letter-{{ anchor }}-head">{{ letter }}</h2>
-          <ul class="venue-entries">
-            {% for venue in entries %}
-              <li class="venue-entry">
-                <a class="venue-entry-name" href="{% if open_booking %}{% url 'venue_booking' venue.slug %}{% else %}{% url 'venue_page' venue.slug %}{% endif %}">{{ venue.name }}</a>
-                <span class="venue-entry-detail">{{ venue.location }}{% if venue.room %} · {{ venue.room }}{% endif %}{% if venue.genre_line %} · {{ venue.genre_line }}{% endif %}</span>
-                {% if open_booking and venue.booking_label %}<span class="venue-entry-booking">{{ venue.booking_label }}</span>{% endif %}
-              </li>
-            {% endfor %}
-          </ul>
-        </section>
-        {% endwith %}
-      {% endfor %}
-    {% endif %}
+  <div class="flex flex-col gap-2 pb-9 pt-7 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+    <h1 id="venues-name" class="font-display text-[32px]/10 font-bold tracking-tight sm:text-[40px]/12">Venues {{ count_place }}</h1>
+    <p class="act-meta shrink-0 text-detail text-quiet"><span class="font-semibold text-ink">{{ count }} venue{{ count|pluralize }}</span>{% if open_booking %} that take open bookings{% endif %} · A–Z</p>
   </div>
-</article>
+
+  <div class="flex flex-col gap-8 lg:flex-row lg:gap-12">
+
+    <details class="rail group/rail shrink-0 lg:w-rail" open data-rail>
+      <summary class="flex cursor-pointer list-none items-center justify-between rounded-box border border-ink px-3.5 py-2.5 text-base font-medium lg:hidden [&::-webkit-details-marker]:hidden">
+        Filters
+        <span class="text-sm text-link group-open/rail:hidden">Show</span>
+        <span class="hidden text-sm text-link group-open/rail:inline">Hide</span>
+      </summary>
+      <div class="venue-list-filters mt-6 flex flex-col gap-9 lg:mt-0">
+        {% location_form %}
+        {% include 'core/geo_filter_form.html' %}
+
+        <form class="venue-list-genre flex flex-col gap-2.5" method="get" action="{{ request.path }}">
+          {% for name, value in place_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+          {% if open_booking %}<input type="hidden" name="open_booking" value="1">{% endif %}
+          <label class="flex flex-col gap-2.5">
+            <span class="label">Genre</span>
+            <select name="genre" onchange="this.form.submit()" class="h-10 w-full rounded-box border border-quiet bg-ground px-3 text-base text-ink">
+              <option value="">Any genre</option>
+              {% for g in genres %}<option value="{{ g }}"{% if g == genre %} selected{% endif %}>{{ g }}</option>{% endfor %}
+            </select>
+          </label>
+          <noscript><button type="submit" class="self-start rounded-pill bg-ink px-4 py-1.5 text-sm font-medium text-on-ink">Filter</button></noscript>
+        </form>
+
+        <form class="venue-list-artists flex flex-col gap-2.5" method="get" action="{{ request.path }}">
+          <p class="venue-list-artists-head label">For artists</p>
+          {% for name, value in place_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+          {% if genre %}<input type="hidden" name="genre" value="{{ genre }}">{% endif %}
+          <label class="flex items-center gap-3 text-base{% if open_booking %} font-medium{% endif %}"><input type="checkbox" name="open_booking" value="1"{% if open_booking %} checked{% endif %} onchange="this.form.submit()" class="size-5 shrink-0 accent-link"> Takes open bookings</label>
+          <noscript><button type="submit" class="self-start rounded-pill bg-ink px-4 py-1.5 text-sm font-medium text-on-ink">Filter</button></noscript>
+        </form>
+
+        {% include 'core/venue_suggest_callout.html' %}
+      </div>
+    </details>
+    <script>
+      // the rail starts open (so it works without javascript); on a narrow screen it folds
+      (function () {
+        const rail = document.currentScript.previousElementSibling;
+        if (!window.matchMedia("(min-width: 1024px)").matches) { rail.open = false; }
+      })();
+    </script>
+
+    <div class="flex min-w-0 grow basis-0 flex-col">
+      {% if no_match %}
+        <p class="venue-none text-base">No venues match{% if open_booking %} (only venues marked as taking open bookings are listed){% endif %}. <a class="link font-medium" href="{{ request.path }}?clear=1">show all</a></p>
+      {% else %}
+        <nav class="index-rail flex flex-wrap gap-x-2.5 gap-y-1 border-b-2 border-ink pb-3 font-mono text-sm" aria-label="Jump to a letter">
+          {% for letter, has in rail %}{% if has %}<a href="#letter-{% if letter == '#' %}0{% else %}{{ letter }}{% endif %}" class="text-ink hover:text-link">{{ letter }}</a>{% else %}<span aria-hidden="true" class="text-faint">{{ letter }}</span>{% endif %}{% endfor %}
+        </nav>
+        {% for letter, entries in groups %}
+          {% with anchor=letter|cut:"#"|default:"0" %}
+          <section class="venue-letter scroll-mt-4" id="letter-{{ anchor }}" aria-labelledby="letter-{{ anchor }}-head">
+            <h2 class="venue-initial label border-b border-rule pb-2 pt-7" id="letter-{{ anchor }}-head">{{ letter }}</h2>
+            <ul class="venue-entries">
+              {% for venue in entries %}
+                <li class="venue-entry flex flex-col gap-3 border-b border-rule py-5.5 sm:flex-row sm:gap-6">
+                  <div class="flex min-w-0 grow basis-0 flex-col gap-1">
+                    <a class="venue-entry-name font-display text-name font-bold text-ink hover:text-link" href="{% if open_booking %}{% url 'venue_booking' venue.slug %}{% else %}{% url 'venue_page' venue.slug %}{% endif %}">{{ venue.name }}</a>
+                    <span class="venue-entry-detail text-detail">{% if venue.room %}{{ venue.room }} · {% endif %}{{ venue.location }}{% if venue.distance %} · {{ venue.distance }}{% endif %}</span>
+                    {% if venue.genre_line or open_booking and venue.booking_label %}
+                      <span class="venue-entry-genres text-detail text-quiet">{{ venue.genre_line }}{% if open_booking and venue.booking_label %}{% if venue.genre_line %} · {% endif %}<span class="venue-entry-booking">{{ venue.booking_label }}</span>{% endif %}</span>
+                    {% endif %}
+                  </div>
+                  <div class="flex shrink-0 flex-wrap items-center gap-3 sm:w-42.5 sm:flex-col sm:items-end sm:gap-2">
+                    {% if venue.upcoming %}
+                      <a class="venue-entry-shows link text-detail/7 font-medium" href="{% url 'venue_page' venue.slug %}#the-bill">{{ venue.upcoming }} upcoming show{{ venue.upcoming|pluralize }}</a>
+                    {% else %}
+                      <span class="venue-entry-shows text-detail/7 text-quiet">No shows listed</span>
+                    {% endif %}
+                    {% if venue.open_booking %}<span class="venue-entry-tag rounded-sm bg-accent px-2 py-px text-label font-semibold text-on-accent">Open booking</span>{% endif %}
+                  </div>
+                </li>
+              {% endfor %}
+            </ul>
+          </section>
+          {% endwith %}
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</div>
 {% endblock content %}

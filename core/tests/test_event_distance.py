@@ -35,26 +35,26 @@ class DistanceLabelTestCase(TestCase):
 
     def test_distances_shown_in_time_order(self):
         html = self.page()
-        self.assertIn("(0.5 mi away)", self.block(html, self.near_show))
+        self.assertIn("· 0.5 mi<", self.block(html, self.near_show))
         self.assertLess(html.index("near show"), html.index("far show"))
 
     def test_far_away(self):
-        self.assertIn("(148 mi away)", self.block(self.page(), self.far_show))
+        self.assertIn("· 148 mi<", self.block(self.page(), self.far_show))
 
     def test_no_coordinates(self):
         html = self.page()
-        self.assertNotIn("mi away", self.block(html, self.unplaced_show))
-        self.assertNotIn("mi away", self.block(html, self.override_show))
+        self.assertNotIn("event-distance", self.block(html, self.unplaced_show))
+        self.assertNotIn("event-distance", self.block(html, self.override_show))
 
     def test_no_location(self):
-        self.assertNotIn("mi away", self.page(location=None))
+        self.assertNotIn('class="event-distance"', self.page(location=None))
 
     def test_stored_html_unchanged(self):
         self.page()
         self.near_show.save()
         self.near_show.refresh_from_db()
-        self.assertNotIn("mi away", self.near_show.baked_html_template)
+        self.assertNotIn("event-distance\"", self.near_show.baked_html_template)
 
     def test_saved_shows_page(self):
         self.client.cookies[SAVED_COOKIE] = format_saved([self.near_show.pk])
-        self.assertIn("(0.5 mi away)", self.page("/saved"))
+        self.assertIn("· 0.5 mi<", self.page("/saved"))

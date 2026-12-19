@@ -1,7 +1,8 @@
-{% extends 'core/base.html' %}
+{% extends 'core/text_page.html' %}
 
-{% block content %}
-  You've been subscribed to the mailing list, thanks!<br/><br/>
-
-  <a href="/">Go back to the homepage</a>.
-{% endblock content %}
+{% block crumb %}Subscribed{% endblock crumb %}
+{% block page_title %}Thanks{% endblock page_title %}
+{% block page_body %}
+  <p class="text-base">You've been subscribed to the mailing list, thanks!</p>
+  <p class="text-base"><a href="/" class="link">Go back to the homepage</a>.</p>
+{% endblock page_body %}

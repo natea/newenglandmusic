@@ -80,8 +80,7 @@ urlpatterns = [
     path("internal-api/db", internal_db_dump, name="internal_db_dump"),
 ]
 
-# only dev settings define SHOW_DEBUG_TOOLBAR; the test settings (DEBUG on, for
-# compilescss in ci) don't
+# only dev settings define SHOW_DEBUG_TOOLBAR; the test settings (DEBUG on) don't
 if settings.DEBUG and getattr(settings, "SHOW_DEBUG_TOOLBAR", False):
     import debug_toolbar
 

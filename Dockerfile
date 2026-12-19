@@ -8,19 +8,13 @@ WORKDIR /code
 
 # docker will not re-pip install if requirements.txt doesn't change
 COPY requirements.txt /code/requirements.txt
-# libsass ships no wheel for every platform (arm64 has none), so a compiler is there for the
-# install and gone after it
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential \
-    && pip install -r requirements.txt \
-    && apt-get purge -y build-essential \
-    && apt-get autoremove -y \
-    && rm -rf /var/lib/apt/lists/*
+RUN pip install -r requirements.txt
 
 COPY . /code
 
-# compiling the css and collecting the static files read the settings, but no database and
-# no secret: these placeholders only let the settings load
+# building the css (tailwind's standalone program, fetched at its pinned version) and collecting
+# the static files read the settings, but no database and no secret: these placeholders only let
+# the settings load
 RUN DJANGO_SETTINGS_MODULE=nycnoise.settings.preview \
     DJANGO_SECRET_KEY=build-only \
     DATABASE_URL=postgres://build:build@localhost/build \
@@ -29,7 +23,7 @@ RUN DJANGO_SETTINGS_MODULE=nycnoise.settings.preview \
     PYINSTRUMENT_ENABLE=false \
     DEBUG_TOOLBAR_ENABLE=false \
     ENABLE_EMAILING_JESSICA_ON_EVENT_SUBMISSION=False \
-    sh -c "python manage.py compilescss && python manage.py collectstatic --no-input"
+    sh -c "python manage.py tailwind build && python manage.py collectstatic --no-input"
 
 # gunicorn listens on $PORT, which cloud run sets, as render does
 CMD ["gunicorn", "--access-logformat", "%(h)s %(l)s %(t)s \"%(r)s\" %(s)s %(b)s \"%(f)s\" \"%(a)s\" reqtime: %(M)s ms", "nycnoise.wsgi:application"]

@@ -1,14 +1,19 @@
 <!DOCTYPE html>
+{% comment %}
+  mail programs ignore stylesheets, so the colours are inline: the token file's values
+  (styles/tokens.css) written out, ground #ffffff, surface #f4f4f4, ink #000000, quiet #555555,
+  rule #e6e6e6, link #1f35ff. keep them in step when a role changes (redesign-screens-with-tailwind)
+{% endcomment %}
 <html lang="en"><head><meta charset="utf-8"><title>Your weekly shows</title></head>
-<body style="margin:0;background:#d4d0c7;font:15px/1.45 Georgia,serif;color:#000">
-<div style="max-width:600px;margin:0 auto;background:#fff;padding:16px 20px">
-<h1 style="font:800 20px Helvetica,Arial,sans-serif;margin:0 0 6px">Shows this week</h1>
-<p>{{ total }} show{{ total|pluralize }} match{{ total|pluralize:"es," }} your choices.</p>
+<body style="margin:0;background:#f4f4f4;font:15px/1.45 system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#000000">
+<div style="max-width:600px;margin:0 auto;background:#ffffff;padding:20px 24px">
+<h1 style="font:800 24px/1.15 'Inter Tight',Helvetica,Arial,sans-serif;letter-spacing:-0.02em;margin:0 0 6px">Shows this week</h1>
+<p style="color:#555555">{{ total }} show{{ total|pluralize }} match{{ total|pluralize:"es," }} your choices.</p>
 {% for day in days %}
-<div style="background:#d4d0c7;font:700 15px Helvetica,Arial,sans-serif;padding:3px 8px;margin:10px 0 4px">{{ day.label }}</div>
-{% for event in day.events %}<div style="margin:0 0 6px"><a href="{{ event.url }}" style="color:#000080"><b>{{ event.title }}</b></a>{% if event.artists %} · {{ event.artists }}{% endif %}{% if event.venue %} · {{ event.venue }}{% if event.town %}, {{ event.town }}{% endif %}{% endif %} · {{ event.time }}</div>
+<div style="border-top:2px solid #000000;font:600 12px/16px ui-monospace,Menlo,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#555555;padding:8px 0 4px;margin:16px 0 4px">{{ day.label }}</div>
+{% for event in day.events %}<div style="margin:0;padding:6px 0;border-bottom:1px solid #e6e6e6"><a href="{{ event.url }}" style="color:#000000;text-decoration:none"><b>{{ event.title }}</b></a>{% if event.artists %} · {{ event.artists }}{% endif %}{% if event.venue %} · {{ event.venue }}{% if event.town %}, {{ event.town }}{% endif %}{% endif %} · <span style="color:#555555">{{ event.time }}</span></div>
 {% endfor %}{% endfor %}
-{% if see_all %}<p><a href="{{ see_all }}" style="color:#000080">See all {{ total }} on the site</a></p>{% endif %}
-<p style="font-size:12.5px;color:#4f4b44;border-top:1px solid #b9b4a8;margin-top:10px;padding-top:6px">You get this because you signed up for the weekly email. <a href="{{ sign_in }}" style="color:#000080">Change your shows</a> · <a href="{{ unsubscribe }}" style="color:#000080">Unsubscribe</a> (one click)</p>
+{% if see_all %}<p style="margin-top:16px"><a href="{{ see_all }}" style="color:#1f35ff">See all {{ total }} on the site</a></p>{% endif %}
+<p style="font-size:13px;color:#555555;border-top:1px solid #e6e6e6;margin-top:16px;padding-top:8px">You get this because you signed up for the weekly email. <a href="{{ sign_in }}" style="color:#1f35ff">Change your shows</a> · <a href="{{ unsubscribe }}" style="color:#1f35ff">Unsubscribe</a> (one click)</p>
 </div>
 </body></html>

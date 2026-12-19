@@ -5,9 +5,10 @@
 
 <script type="text/javascript">
   document.addEventListener("DOMContentLoaded", function() {
-    // two kinds of map: a day's (a "SHOW MAP" link with data-date, on the listing) and a
-    // map of every event on the page (data-map="all", on the saved shows page)
-    const dateLinks = document.querySelectorAll('a[data-date], a[data-map="all"]')
+    // two kinds of map: a day's (a "Show on map" link with data-date, on the listing) and a
+    // map of every event on the page (data-map="all", on the saved shows page). from the paper
+    // artboard "Home — map shown": nothing loads until a link is chosen
+    const dateLinks = Array.from(document.querySelectorAll('a[data-date], a[data-map="all"]'))
     // each map, its pins and its pin-click handler, by key ("all" or a day's mmddyy): the
     // map only adds its pins once its style has loaded, so the tests read them here
     window.siteMaps = window.siteMaps || {};
@@ -21,6 +22,43 @@
     ).getDay()];
     // the page's own events, not the copies a map's info panel shows
     const notACopy = eventDiv => !eventDiv.closest('[id^="map-"][id$="-info"]');
+    // a show a pin can stand for: at a located venue, and not cancelled
+    const isPinnable = eventDiv => eventDiv.hasAttribute('data-venue-lnglat') && eventDiv.getAttribute('data-is-cancelled') !== 'True';
+    const eventsOf = key => Array.from(document.querySelectorAll(
+      key === 'all' ? 'div.event' : `div.event[data-date="${key}"]`
+    )).filter(notACopy);
+
+    // the map's colours are the token file's roles (styles/tokens.css), read from the page, so
+    // restyling the site restyles the pins, the callout and the visitor's dot too
+    const tokens = getComputedStyle(document.documentElement);
+    const colour = name => tokens.getPropertyValue(`--color-${name}`).trim();
+
+    // the pin as the artboard draws it: a teardrop whose tip is the place, drawn on a canvas at
+    // twice its size for sharp screens. the chosen pin is larger, on the accent, edged in ink
+    const PIN_RATIO = 2;
+    const pinImage = (size, fill, edge, edgeWidth) => {
+      // the artboard's path for a 14px pin, "M0 0c-9-12-14-19-14-26a14 14 0 0 1 28 0c0 7-5 14-14 26z", scaled
+      const s = size / 14;
+      const width = 28 * s + edgeWidth * 2;
+      const height = 40 * s + edgeWidth * 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = width * PIN_RATIO;
+      canvas.height = height * PIN_RATIO;
+      const context = canvas.getContext('2d');
+      context.scale(PIN_RATIO, PIN_RATIO);
+      // the tip at the bottom middle
+      context.translate(width / 2, height - edgeWidth);
+      const path = new Path2D(
+        `M0 0c${-9 * s} ${-12 * s} ${-14 * s} ${-19 * s} ${-14 * s} ${-26 * s}` +
+        `a${14 * s} ${14 * s} 0 0 1 ${28 * s} 0c0 ${7 * s} ${-5 * s} ${14 * s} ${-14 * s} ${26 * s}z`
+      );
+      context.fillStyle = fill;
+      context.strokeStyle = edge;
+      context.lineWidth = edgeWidth;
+      context.fill(path);
+      context.stroke(path);
+      return context.getImageData(0, 0, canvas.width, canvas.height);
+    };
 
     // whether two venues are next door to each other, within about 50 meters: they share a
     // pin, as their pins would otherwise sit on top of each other (the 9:30 Club and The
@@ -63,10 +101,51 @@
     // these will become our venueIds for the map & eventsByVenueId object
     const mergedVenueIds = mergedVenues.map(el => el.join(','));
 
+    // the callout for a chosen pin: each of its shows by name, then its venue and time with a
+    // link to the show ("Brookelen", "O'Brien's · 7:00 PM · See show"). made from the page's
+    // own rows, as text, so nothing in a show's name can become markup
+    const calloutFor = (eventDivs, scope) => {
+      const callout = document.createElement('div');
+      callout.className = 'map-callout';
+      eventDivs.forEach(eventDiv => {
+        const show = document.createElement('div');
+        show.className = 'map-callout-show';
+        const name = document.createElement('strong');
+        name.className = 'map-callout-name';
+        const headline = eventDiv.querySelector('.event-headline');
+        name.textContent = (headline ? headline.textContent : eventDiv.getAttribute('data-title-and-artists')).trim();
+        const line = document.createElement('span');
+        line.className = 'map-callout-line';
+        const venue = eventDiv.querySelector('.event-venue a, .event-venue span');
+        const time = eventDiv.querySelector('.event-time');
+        const when = (time ? time.textContent : eventDiv.getAttribute('data-starttime')).trim();
+        line.textContent = [
+          venue ? venue.textContent.trim() : '',
+          scope ? `${shortDate(eventDiv.getAttribute('data-date'))} ${when}` : when,
+        ].filter(Boolean).join(' · ') + ' · ';
+        const link = document.createElement('a');
+        link.href = `/event/${eventDiv.id.replace('event-', '')}`;
+        link.textContent = 'See show';
+        line.append(link);
+        show.append(name, line);
+        callout.append(show);
+      });
+      return callout;
+    };
+
+    // a day without a pinnable show gets no link: there would be nothing to map
     dateLinks.forEach(link => {
+      const key = link.getAttribute('data-map') === 'all' ? 'all' : link.getAttribute('data-date');
+      if (!eventsOf(key).some(isPinnable)) {
+        (link.closest('.maskYrSelf') || link).remove();
+      }
+    });
+
+    dateLinks.forEach(link => {
+      link.setAttribute('aria-expanded', 'false');
       link.addEventListener('click', function(event) {
         event.preventDefault();
-        
+
         // a day's map, or (scope "all") one of every event on the page
         const scope = link.getAttribute('data-map') === 'all' ? 'all' : null;
         const date = scope || link.getAttribute('data-date');
@@ -74,7 +153,8 @@
         const mapIsShown = mapDiv.style.display === 'block';
         mapDiv.style.display = mapIsShown ? 'none' : 'block';
         document.getElementById(`map-${date}-info`).style.display = mapIsShown ? 'none' : 'block';
-        link.textContent = mapIsShown ? 'SHOW MAP' : 'HIDE MAP';
+        link.textContent = mapIsShown ? 'Show on map' : 'Hide map';
+        link.setAttribute('aria-expanded', mapIsShown ? 'false' : 'true');
 
         if(mapIsShown) {
           return;
@@ -84,19 +164,12 @@
           return;
         }
 
-        // find all of the <div> with class="event"
-        // that have a data-date of the same value,
-        // and have a data-venue-latlng
-        const eventDivs = Array.from(document.querySelectorAll(
-          scope ? 'div.event[data-venue-lnglat]' : `div.event[data-date="${date}"][data-venue-lnglat]`
-        )).filter(notACopy);
+        // the day's listed shows (or every show on the page), and those a pin stands for
+        const listed = eventsOf(date);
+        const eventDivs = listed.filter(isPinnable);
 
         const eventsByVenueId = {};
-        Array.from(eventDivs).forEach(eventDiv => {
-          const isCancelled = eventDiv.getAttribute('data-is-cancelled') === 'True';
-          if (isCancelled) {
-            return;
-          }
+        eventDivs.forEach(eventDiv => {
           const lnglat = eventDiv.getAttribute('data-venue-lnglat').split(',');
           // a map of several days labels each show with its date too: "Nov 6 7:00pm"
           const startTime = scope
@@ -153,6 +226,12 @@
           style: "https://api.protomaps.com/styles/v4/light/en.json?key={{ protomaps_api_key|urlencode }}",
           maxPitch: 0,
         });
+        // how many of the listed shows are pinned: "12 of 14 shows on the map", over the map's
+        // top left corner (cancelled shows and those at venues without a location get no pin)
+        const count = document.createElement('div');
+        count.className = 'map-count';
+        count.textContent = `${eventDivs.length} of ${listed.length} show${listed.length === 1 ? '' : 's'} on the map`;
+        mapDiv.append(count);
         // fit bounds of all points. a day without located shows has none, and fitting empty
         // bounds throws, which stopped the rest of the map's setup
         if (features.length) {
@@ -161,7 +240,7 @@
             bounds.extend(feature.geometry.coordinates);
           });
           map.fitBounds(bounds, {
-            padding: {top: 25, bottom: 10}, // more room at top for marker height
+            padding: {top: 56, bottom: 16, left: 24, right: 24}, // room at top for the pins and the count
             animate: false,
           });
           if (map.getZoom() > 10) {
@@ -170,92 +249,112 @@
           }
         }
         map.on('load', () => {
-          map.loadImage(
-            '/marker-blue.png'
-          ).then(function(imageBlue) {
-            map.addImage('marker-blue', imageBlue.data);
-            map.loadImage(
-              '/marker-red.png'
-            ).then(function (imageRed) {
-                map.addImage('marker-red', imageRed.data);
+          map.addImage('pin', pinImage(14, colour('map-pin'), colour('ground'), 1.5), {pixelRatio: PIN_RATIO});
+          map.addImage('pin-chosen', pinImage(16, colour('accent'), colour('ink'), 2), {pixelRatio: PIN_RATIO});
 
-                map.addSource('places', {
-                  type: 'geojson',
-                  data: allFeatures
-                });
+          {% if location %}
+          // where the visitor said they are (core/location.py): a dot in the link colour
+          map.addSource('visitor', {
+            type: 'geojson',
+            data: {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [{{ location.longitude }}, {{ location.latitude }}]}},
+          });
+          map.addLayer({
+            'id': 'visitor-halo', 'type': 'circle', 'source': 'visitor',
+            'paint': {'circle-radius': 16, 'circle-color': colour('link'), 'circle-opacity': 0.18},
+          });
+          map.addLayer({
+            'id': 'visitor-dot', 'type': 'circle', 'source': 'visitor',
+            'paint': {'circle-radius': 7, 'circle-color': colour('link'), 'circle-stroke-width': 3, 'circle-stroke-color': colour('ground')},
+          });
+          {% endif %}
 
-                map.addLayer({
-                  'id': 'poi-icons',
-                  'type': 'symbol',
-                  'source': 'places',
-                  'layout': {
-                    'icon-image': 'marker-red',
-                    'icon-size': 0.5,
-                    'icon-offset': [0, -26],
-                    'text-offset': [0, 0.9],
-                    'icon-allow-overlap': true,
-                    'symbol-z-order': 'source',
-                    'symbol-sort-key': [
-                      'match',
-                      ['get', 'divId'],
-                      '', // initialize to not match anything
-                      1000, // sort key when id is the hovered feature id
-                      0 // default
-                    ],
-                  },
-                  'paint': {
-                  }
-                });
+          map.addSource('places', {
+            type: 'geojson',
+            data: allFeatures
+          });
 
-                map.addLayer({
-                  'id': 'poi-labels',
-                  'type': 'symbol',
-                  'source': 'places',
-                  'layout': {
-                    'text-field': scope ? ['get', 'label'] : [
-                      'format',
-                      ['get', 'startTime'],
-                      {
-                        'font-scale': 1.1,
-                        'text-font': [
-                          'literal',
-                          ['Noto Sans Italic']
-                        ]
-                      },
-                      '\n',
-                      {},
-                      ['get', 'description'],
-                      {'font-scale': 0.8}
-                    ],
-                    'text-line-height': 0.9,
-                    // wider than the default 10 ems on a map of several days, so each show's
-                    // "Oct 28 6:30pm The Hails..." line stays one line
-                    'text-max-width': scope ? 24 : 10,
-                    'text-font': ['Noto Sans Regular'],
-                    'text-justify': 'left',
-                    'text-allow-overlap': true,
-                    'text-size': 14,
-                    'text-offset': [0, 0],
-                    'text-anchor': 'top',
-                  },
-                  'paint': {
-                      'text-color': '#333333',
-                      'text-opacity': [
-                        // increase from 0 at zoom 10 to 1 at zoom 12
-                        'interpolate',
-                        ['exponential', 0.5],
-                        ['zoom'],
-                        10,
-                        0,
-                        11,
-                        1,
-                      ]
-                  }
-                });
-            });
+          map.addLayer({
+            'id': 'poi-icons',
+            'type': 'symbol',
+            'source': 'places',
+            'layout': {
+              'icon-image': 'pin',
+              'icon-anchor': 'bottom',
+              'text-offset': [0, 0.9],
+              'icon-allow-overlap': true,
+              'symbol-z-order': 'source',
+              'symbol-sort-key': [
+                'match',
+                ['get', 'divId'],
+                '', // initialize to not match anything
+                1000, // sort key when id is the hovered feature id
+                0 // default
+              ],
+            },
+            'paint': {
+            }
+          });
+
+          map.addLayer({
+            'id': 'poi-labels',
+            'type': 'symbol',
+            'source': 'places',
+            'layout': {
+              'text-field': scope ? ['get', 'label'] : [
+                'format',
+                ['get', 'startTime'],
+                {
+                  'font-scale': 1.1,
+                  'text-font': [
+                    'literal',
+                    ['Noto Sans Italic']
+                  ]
+                },
+                '\n',
+                {},
+                ['get', 'description'],
+                {'font-scale': 0.8}
+              ],
+              'text-line-height': 0.9,
+              // wider than the default 10 ems on a map of several days, so each show's
+              // "Oct 28 6:30pm The Hails..." line stays one line
+              'text-max-width': scope ? 24 : 10,
+              'text-font': ['Noto Sans Regular'],
+              'text-justify': 'left',
+              'text-allow-overlap': true,
+              'text-size': 14,
+              'text-offset': [0, 0],
+              'text-anchor': 'top',
+            },
+            'paint': {
+                'text-color': colour('ink'),
+                'text-halo-color': colour('ground'),
+                'text-halo-width': 1,
+                'text-opacity': [
+                  // increase from 0 at zoom 10 to 1 at zoom 12
+                  'interpolate',
+                  ['exponential', 0.5],
+                  ['zoom'],
+                  10,
+                  0,
+                  11,
+                  1,
+                ]
+            }
           });
         });
-        // a pin's shows, listed under the map, and the pin marked
+        // the chosen pin's callout, on the map at the pin
+        // above the pin's head when there's room, else beside or below its tip
+        const above = [0, -46], below = [0, 6];
+        const popup = new maplibregl.Popup({
+          closeButton: true, closeOnClick: true, maxWidth: '300px',
+          offset: {
+            'bottom': above, 'bottom-left': above, 'bottom-right': above,
+            'top': below, 'top-left': below, 'top-right': below,
+            'left': [18, -22], 'right': [-18, -22],
+          },
+        });
+        // a pin's shows: named in the callout, listed under the map, and the pin marked
         const showPin = (feature) => {
           document.getElementById(`map-${date}-info`).innerHTML = '';
 
@@ -267,6 +366,7 @@
               : `div.event[data-date="${date}"][data-venue-id="${venueId}"]`)
             .join(', ');
           const eventDivs = Array.from(document.querySelectorAll(eventsQuerySelector)).filter(notACopy);
+          popup.setLngLat(feature.geometry.coordinates).setDOMContent(calloutFor(eventDivs.filter(isPinnable), scope)).addTo(map);
           eventDivs.forEach(eventDiv => {
             // clone the whole eventDiv and insert it into the map-<date>-info div.
             // the clone keeps the .event layout (time column + text column), so it
@@ -296,8 +396,8 @@
               'match',
               ['get', 'divId'],
               feature.properties.divId,
-              'marker-blue', //image when id is the hovered feature id
-              'marker-red' // default
+              'pin-chosen', // the chosen pin, on the accent
+              'pin' // default
             ]
           );
           map.setLayoutProperty('poi-icons', 'symbol-sort-key',
@@ -311,7 +411,7 @@
           )
         };
         map.on('click', 'poi-icons', (e) => showPin(e.features[0]));
-        window.siteMaps[date] = {map: map, features: allFeatures.features, showPin: showPin};
+        window.siteMaps[date] = {map: map, features: allFeatures.features, showPin: showPin, popup: popup};
         map.on('mousemove', 'poi-icons', (e) => {
           if (e.features.length > 0) {
             // change cursor
@@ -324,11 +424,7 @@
         });
       });
     });
-
-    // IF we're on the index page, then actually CLICK the very first
-    // SHOW MAP link..........!!!!!!!!!!!!!!!!!!!
-    if (window.location.pathname === '/') {
-      dateLinks[0].click();
-    }
+    // no map opens by itself: the home page used to open its first day's, which fetched the
+    // map's style and tiles on every visit (site-layout: the map loads only when opened)
   });
 </script>

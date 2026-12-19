@@ -34,7 +34,9 @@ class SavedShowsBrowserTestCase(BrowserTestCase):
         return None
 
     def count(self, page):
-        return page.locator("a.saved-count").inner_text()
+        """the header's saved link as a screen reader names it, and its badge's number"""
+        link = page.locator("header a.saved-link")
+        return link.get_attribute("aria-label"), link.locator(".saved-count").inner_text()
 
     def test_save_a_show(self):
         context, page = self.open_page()
@@ -104,13 +106,13 @@ class SavedShowsBrowserTestCase(BrowserTestCase):
 
     def test_count_shown_and_updated(self):
         _, page = self.open_page()
-        self.assertEqual(self.count(page), "Saved shows")
+        self.assertEqual(self.count(page), ("Saved", ""))
         self.save_link(page, self.first).click()
-        self.assertEqual(self.count(page), "Saved shows (1)")
+        self.assertEqual(self.count(page), ("Saved, 1 show", "1"))
         self.save_link(page, self.second).click()
-        self.assertEqual(self.count(page), "Saved shows (2)")
+        self.assertEqual(self.count(page), ("Saved, 2 shows", "2"))
         self.save_link(page, self.second).click()
-        self.assertEqual(self.count(page), "Saved shows (1)")
+        self.assertEqual(self.count(page), ("Saved, 1 show", "1"))
 
     def test_limit_drops_the_oldest(self):
         context, page = self.open_page()
@@ -134,6 +136,6 @@ class SavedShowsBrowserTestCase(BrowserTestCase):
         self.assertIn("first show", saved.locator("div.event").nth(0).inner_text())
         self.assertIn("second show", saved.locator("div.event").nth(1).inner_text())
         self.assertTrue(self.is_saved(self.save_link(saved, self.second)))
-        self.assertEqual(self.count(saved), "Saved shows (2)")
+        self.assertEqual(self.count(saved), ("Saved, 2 shows", "2"))
         # the page kept the cookie as it was
         self.assertEqual(self.saved_cookie(context), f"{self.first.pk},{self.second.pk}")

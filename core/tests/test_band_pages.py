@@ -49,7 +49,7 @@ class BandPageTestCase(TestCase):
     def test_a_band_with_everything(self):
         html = self.page(self.full_band()).content.decode()
         for text in (
-            '<h1 class="act-tab" id="act-name">Built To Spill</h1>', "Band · indie rock · United States · since 1992",
+            'id="act-name">Built To Spill</h1>', "Band · indie rock · United States · since 1992",
             "act-next", "Doug Martsch", "Former members", ">Website<", ">Bandcamp<", ">Instagram<", ">YouTube<",
             "Special:FilePath/Vegoose06_builttospill2_lg.jpg?width=640", "Built to Spill is an American indie rock band.",
             "Upcoming shows",
@@ -172,9 +172,9 @@ class LinksFromTheCalendarTestCase(TestCase):
         # event's page, which links Pixies (core/tests/test_event_page.py)
         self.assertNotIn('href="/bands/pixies"', html)
         self.assertNotIn("info ↗", html)
-        self.assertIn(f'<a class="event-headline" href="/event/{event.pk}">', html)
+        self.assertRegex(html, rf'<a class="event-headline [^"]*" href="/event/{event.pk}">')
         page = self.client.get(f"/event/{event.pk}").content.decode()
-        self.assertIn('<a href="/bands/pixies">Pixies</a>', page)
+        self.assertRegex(page, r'<a href="/bands/pixies"[^>]*>Pixies</a>')
 
     def test_names_that_arent_performers_stay_plain(self):
         event = Event.all_objects.create(title="show", artists="Dana and Alden", starttime=days(3), venue=self.venue)
@@ -264,8 +264,8 @@ class FinishFixesTestCase(TestCase):
         BandMembership.objects.create(band=band, artist=Artist.objects.create(name="Joey Santiago"), begin_year=1986)
         html = self.page(band).content.decode()
         self.assertIn('alt="" width="48" height="48"', html)
-        # the member without a headshot keeps the column
-        self.assertIn('<span class="act-headshot-slot"></span>', html)
+        # the member without a headshot has their initial in its place
+        self.assertRegex(html, r'<span class="act-headshot-slot[^"]*" aria-hidden="true">J</span>')
 
 
 class ShowTimesTestCase(TestCase):
@@ -277,8 +277,10 @@ class ShowTimesTestCase(TestCase):
         self.show(band, self.norwalk, when)
         self.show(band, self.norwalk, when.replace(hour=22))
         html = self.page(band).content.decode()
-        self.assertIn('<span class="act-show-time">7:00 p.m.</span>', html)
-        self.assertIn('<span class="act-show-time">10:00 p.m.</span>', html)
+        self.assertIn('<span class="act-show-time">7:00 PM</span>', html)
+        # and its date block: the day large, the weekday and month small
+        self.assertIn(f">{when.day}</span>", html)
+        self.assertIn('<span class="act-show-time">10:00 PM</span>', html)
 
 
 
@@ -299,19 +301,20 @@ class TitleLinksTestCase(TestCase):
 
     def test_the_headliner_in_the_title_links_to_its_page(self):
         listing, page = self.pages(title="Axe Collector", artists="Phantom Rider, Zipper, Anthropocene", hyperlink="https://as220.org/x")
-        self.assertIn('<a href="/bands/axe-collector">Axe Collector</a>', page)
-        self.assertIn('<a href="/bands/phantom-rider">Phantom Rider</a>, <a href="/bands/zipper">Zipper</a>, Anthropocene', page)
+        # the event page's links may carry their own classes (event_page.html)
+        self.assertRegex(page, r'<a href="/bands/axe-collector"[^>]*>Axe Collector</a>')
+        self.assertRegex(page, r'<a href="/bands/phantom-rider"[^>]*>Phantom Rider</a>, <a href="/bands/zipper"[^>]*>Zipper</a>, Anthropocene')
         self.assertNotIn('href="/bands/', listing)
-        self.assertIn('class="event-headline"', listing)
+        self.assertIn('class="event-headline ', listing)
 
     def test_each_act_of_a_duo_billing_links(self):
         _, page = self.pages(title="Axe Collector & Phantom Rider")
-        self.assertIn('<a href="/bands/axe-collector">Axe Collector</a> &amp; <a href="/bands/phantom-rider">Phantom Rider</a>', page)
+        self.assertRegex(page, r'<a href="/bands/axe-collector"[^>]*>Axe Collector</a> &amp; <a href="/bands/phantom-rider"[^>]*>Phantom Rider</a>')
 
     def test_no_performers_no_link_out(self):
         listing, _ = self.pages(title="Some Night", artists="Nobody Here", hyperlink="https://as220.org/y")
         self.assertNotIn('href="https://as220.org/y"', listing)
-        self.assertIn('class="event-headline"', listing)
+        self.assertIn('class="event-headline ', listing)
 
 
 class LinkHubTestCase(BandPageTestCase):
@@ -397,3 +400,44 @@ class LinkHubInvitationTestCase(BandPageTestCase):
     def test_the_default_invitation_wording(self):
         html = self.page(self.band(name="Krill")).content.decode()
         self.assertIn("Send us a photo, bio or links</a>", html)
+
+
+class RedesignedPageTestCase(BandPageTestCase):
+    """the page from the paper artboard "Band — page" (redesign-screens-with-tailwind)"""
+
+    def test_the_breadcrumbs(self):
+        html = self.page(self.band()).content.decode()
+        crumbs = html[html.index('aria-label="Breadcrumb"'):html.index("</nav>", html.index('aria-label="Breadcrumb"'))]
+        self.assertIn('<a href="/" class="link">Home</a>', crumbs)
+        self.assertIn('<a href="/bands" class="link">Bands &amp; artists</a>', crumbs)
+        self.assertIn('<li aria-current="page">Built To Spill</li>', crumbs)
+
+    def test_genre_pills(self):
+        html = self.page(self.band(genres=["indie rock", "slowcore"])).content.decode()
+        self.assertIn('aria-label="Genres"', html)
+        self.assertRegex(html, r"<li [^>]*>indie rock</li>")
+        self.assertRegex(html, r"<li [^>]*>slowcore</li>")
+
+    def test_a_show_tonight_and_its_tickets(self):
+        band = self.band()
+        self.show(band, self.norwalk, timezone.now() + datetime.timedelta(minutes=5), ticket_hyperlink="https://tix.example/1", price="$25")
+        html = self.page(band).content.decode()
+        nxt = html[html.index('class="act-next"'):html.index("</p>", html.index('class="act-next"'))]
+        self.assertIn(">Tonight</time>", nxt)
+        self.assertIn('href="https://tix.example/1"', html)
+        self.assertIn("Tickets $25 ↗", html)
+
+    def test_the_play_buttons(self):
+        from core.tests.discover_fixture import youtube
+        from core.tests.youtube_fixture import SWITCHED_ON as YOUTUBE_ON
+
+        band = self.band(name="Belly")
+        youtube("belly")
+        with mock.patch.dict(os.environ, YOUTUBE_ON):
+            html = self.page(band).content.decode()
+        self.assertIn('class="artist-previews is-strong is-large', html)
+        self.assertIn('class="youtube-play"', html)
+        self.assertIn('href="#icon-youtube"', html)
+
+    def test_no_play_buttons_without_a_match(self):
+        self.assertNotIn("artist-previews", self.page(self.band()).content.decode())

@@ -67,7 +67,7 @@ PYINSTRUMENT_ENABLE=false
 ENABLE_EMAILING_JESSICA_ON_EVENT_SUBMISSION=false
 EOT
 set -a; . ./.intentable/test.env; set +a
-venv/bin/python manage.py compilescss
+venv/bin/python manage.py tailwind build
 git rev-parse HEAD > .intentable/start
 echo .claude/settings.local.json >> $(git rev-parse --git-path info/exclude)
 if git status --porcelain | grep -q .; then echo 'setup changed tracked files:'; git status --porcelain; exit 1; fi

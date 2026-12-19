@@ -1,0 +1,163 @@
+/*
+  the site's design tokens: every colour, font, size and radius a page uses comes from here.
+  restyling the site is an edit to this file (then `manage.py tailwind build`).
+
+  two parts. the scales are copied from the paper file "StageHopper" (its token export, tailwind
+  format), so paper's code export stays meaningful while a screen is built. the roles, below
+  them, are what templates use: a template names `bg-accent` or `text-quiet`, never a hex, a
+  scale step (`text-gray-700`) or a font (core/tests/test_design_tokens.py holds that rule).
+*/
+
+@theme {
+  /* reset tailwind's own palette and fonts, so only these names exist */
+  --color-*: initial;
+  --font-*: initial;
+
+  /* ---- the scales, from paper ---- */
+  --color-gray-50: oklch(98.5% 0 0);
+  --color-gray-100: oklch(97% 0 0);
+  --color-gray-200: oklch(92.2% 0 0);
+  --color-gray-300: oklch(87% 0 0);
+  --color-gray-400: oklch(70.8% 0 0);
+  --color-gray-500: oklch(55.6% 0 0);
+  --color-gray-600: oklch(43.9% 0 0);
+  --color-gray-700: oklch(37.1% 0 0);
+  --color-gray-800: oklch(26.9% 0 0);
+  --color-gray-900: oklch(20.5% 0 0);
+  --color-gray-950: oklch(14.5% 0 0);
+  --color-blue-50: oklch(97% 0.014 258);
+  --color-blue-100: oklch(93.2% 0.032 258);
+  --color-blue-200: oklch(88.2% 0.059 258);
+  --color-blue-300: oklch(80.9% 0.105 258);
+  --color-blue-400: oklch(70.7% 0.165 258);
+  --color-blue-500: oklch(62.3% 0.214 258);
+  --color-blue-600: oklch(54.6% 0.220 258);
+  --color-blue-700: oklch(49% 0.200 258);
+  --color-blue-800: oklch(44% 0.162 258);
+  --color-blue-900: oklch(37.9% 0.146 258);
+  --color-blue-950: oklch(28.2% 0.091 258);
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --text-6xl: 60px;
+  --text-7xl: 72px;
+  --text-8xl: 96px;
+  --text-9xl: 128px;
+
+  --font-weight-thin: 100;
+  --font-weight-extralight: 200;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 900;
+
+  --tracking-tighter: -0.05em;
+  --tracking-tight: -0.025em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.025em;
+  --tracking-wider: 0.05em;
+  --tracking-widest: 0.1em;
+
+  --leading-tight: 125%;
+  --leading-snug: 137.5%;
+  --leading-normal: 150%;
+  --leading-relaxed: 162.5%;
+  --leading-loose: 200%;
+
+  --breakpoint-sm: 640px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
+
+  --container-3xs: 256px;
+  --container-2xs: 288px;
+  --container-xs: 320px;
+  --container-sm: 384px;
+  --container-md: 448px;
+  --container-lg: 512px;
+  --container-xl: 576px;
+  --container-2xl: 672px;
+  --container-3xl: 768px;
+  --container-4xl: 896px;
+  --container-5xl: 1024px;
+  --container-6xl: 1152px;
+  --container-7xl: 1280px;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --radius-4xl: 32px;
+
+  /* ---- the roles: what templates use ---- */
+
+  /* colours, from the home artboard ("StageHopper — Home (alternative)") */
+  --color-ground: #ffffff;      /* the page */
+  --color-surface: #f4f4f4;     /* the search box, call-out boxes, discover's ground */
+  --color-ink: #000000;         /* headings, names, filled buttons, heavy rules, icons */
+  --color-quiet: #555555;       /* secondary lines, small caps labels, placeholders */
+  --color-faint: #888888;       /* days already past in the month calendar */
+  --color-rule: #e6e6e6;        /* row rules, the header's bottom edge, outline chips */
+  --color-link: #1f35ff;        /* links, "Change", checked controls, the location dot */
+  --color-accent: #ffef3b;      /* prices, tags, today, the saved count, the chosen row or pin */
+  --color-on-accent: #000000;   /* type on the accent */
+  --color-on-ink: #ffffff;      /* type on ink (filled buttons, the chosen chip) */
+  --color-danger: #b00020;      /* form errors, cancelled shows */
+  --color-map-ground: #eef1ee;
+  --color-map-water: #bfdde3;
+  --color-map-park: #d9e8d6;
+  --color-map-pin: #000000;
+
+  /* fonts: the files are in core/static/core/fonts/ (sil open font license) */
+  --font-display: "Inter Tight", system-ui, sans-serif;  /* the name, headings, show names */
+  --font-sans: system-ui, sans-serif;                     /* everything else */
+  --font-mono: "Geist Mono", ui-monospace, monospace;     /* times, small caps labels, prices */
+
+  /* radii */
+  --radius-box: var(--radius-lg);     /* the search box, the location field, the map, menus */
+  --radius-chip: var(--radius-md);    /* today in the month calendar */
+  --radius-pill: 9999px;              /* buttons, play buttons, genre pills, the saved count */
+
+  /* the artboards' named type sizes, so headings don't drift (text-display, text-section...) */
+  --text-display: 96px;
+  --text-display--line-height: 92px;
+  --text-display--letter-spacing: -0.045em;
+  --text-display-sm: 56px;
+  --text-display-sm--line-height: 56px;
+  --text-display-sm--letter-spacing: -0.04em;
+  --text-section: 28px;
+  --text-section--line-height: 32px;
+  --text-section--letter-spacing: -0.02em;
+  --text-name: 22px;
+  --text-name--line-height: 28px;
+  --text-name--letter-spacing: -0.015em;
+  --text-logo: 26px;
+  --text-logo--line-height: 32px;
+  --text-logo--letter-spacing: -0.03em;
+  --text-detail: 15px;
+  --text-detail--line-height: 22px;
+  --text-label: 13px;
+  --text-label--line-height: 20px;
+
+  /* layout, from the home artboard: 56px gutters, a 248px rail, a 64px gap */
+  --spacing-gutter: 56px;
+  --spacing-rail: 248px;
+  --spacing-rail-gap: 64px;
+  --spacing-time: 84px;
+  --spacing-venue: 280px;
+  --spacing-price: 128px;
+}

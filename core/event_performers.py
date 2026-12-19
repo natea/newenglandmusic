@@ -119,6 +119,22 @@ def performer_pages(event):
     return pages
 
 
+def lineup(event):
+    """
+    (label, [(name, page or None)]) for the event page's facts: the performers in billing
+    order, each linked to its page as the venue is; an act awaiting an editor's review shows
+    its name without one. the label names the kind when there's one act ("Band", "Artist")
+    """
+    if not event.pk:
+        return "", []
+    acts = [performer.act for performer in event.performers.select_related("artist", "band")]
+    acts = [act for act in acts if act is not None]
+    if not acts:
+        return "", []
+    label = ("Band" if isinstance(acts[0], Band) else "Artist") if len(acts) == 1 else "Lineup"
+    return label, [(act.name, None if act.needs_review else act.get_absolute_url()) for act in acts]
+
+
 def linked_billing(event):
     """
     (title line, headliner parts, [opener parts]) for the event's page, each a list of

@@ -71,14 +71,14 @@ class MapsTestCase(TestCase):
     def test_maps_are_hidden_without_a_key(self):
         response = self.client.get("/")
         self.assertContains(response, "show")
-        self.assertNotContains(response, "SHOW MAP")
+        self.assertNotContains(response, "Show on map")
         self.assertNotContains(response, "maplibre")
         self.assertNotContains(response, "protomaps")
 
     @override_settings(PROTOMAPS_API_KEY="testkey123")
     def test_maps_use_the_configured_key_and_start_on_new_england_by_default(self):
         response = self.client.get("/")
-        self.assertContains(response, "SHOW MAP")
+        self.assertContains(response, "Show on map")
         self.assertContains(response, "api.protomaps.com/styles/v4/light/en.json?key=testkey123")
         self.assertContains(response, "zoom: 6.0,")
         self.assertContains(response, "center: [-71.5, 43.2],")

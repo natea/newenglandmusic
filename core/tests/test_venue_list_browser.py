@@ -38,6 +38,8 @@ class VenueListBrowserTestCase(BrowserTestCase):
 
     def test_choosing_a_state_keeps_the_genre_and_open_booking(self):
         page = self.phone("/venues?genre=Jazz&open_booking=1")
+        # on a phone the filters fold behind "Filters"
+        page.click("details[data-rail] summary")
         with page.expect_navigation():
             page.select_option("form.geoFilter select[name=state]", "vermont")
         self.assertIn("state=vermont", page.url)
@@ -46,6 +48,7 @@ class VenueListBrowserTestCase(BrowserTestCase):
 
     def test_choosing_all_keeps_the_genre_and_forgets_the_place(self):
         page = self.phone("/venues?state=vermont&genre=Jazz")
+        page.click("details[data-rail] summary")
         with page.expect_navigation():
             page.select_option("form.geoFilter select[name=state]", "")
         self.assertIn("genre=Jazz", page.url)
@@ -53,3 +56,14 @@ class VenueListBrowserTestCase(BrowserTestCase):
         # the place is forgotten: a later visit isn't sent back to vermont
         page.goto(self.live_server_url + "/venues")
         self.assertNotIn("state=", page.url)
+
+    def test_the_venue_page_fits_a_phone(self):
+        page = self.phone("/venues/middle-east-downstairs-a-very-long-venue-name-indeed")
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+
+    def test_the_rail_folds_on_a_phone(self):
+        # below 1024px the filters sit behind "Filters", above the list
+        page = self.phone("/venues")
+        self.assertFalse(page.evaluate("document.querySelector('details[data-rail]').open"))
+        page.click("details[data-rail] summary")
+        self.assertTrue(page.locator("form.venue-list-genre select[name=genre]").is_visible())

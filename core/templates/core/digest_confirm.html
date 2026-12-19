@@ -1,24 +1,23 @@
-{% extends 'core/base.html' %}
-
-{% block content %}
-  <div id='maincontent' class='static_page digestPage'>
-    {% if done %}
-      <h1 class="digestTab">You're signed up</h1>
-      <div class="digestCard">
-        <p>Your weekly email is on. To change your shows or stop it, <a href="{% url 'digest_sign_in' %}">sign in with a code</a>.</p>
-      </div>
-    {% elif expired %}
-      <h1 class="digestTab">That link didn't work</h1>
-      <div class="digestCard">
-        <p>It may have expired or been changed. <a href="{% url 'digest_signup' %}">Sign up again</a> for a new one.</p>
-      </div>
-    {% else %}
-      <h1 class="digestTab">Confirm your email</h1>
-      <form method="post" action="{% url 'digest_confirm' token %}" class="digestCard">
-        {% csrf_token %}
-        <p>Press the button to start your weekly email.</p>
-        <p><button type="submit">Confirm</button></p>
-      </form>
-    {% endif %}
-  </div>
-{% endblock %}
+{% extends 'core/text_page.html' %}
+{% block crumbs %}<li aria-hidden="true" class="text-quiet">/</li><li><a href="{% url 'digest_signup' %}" class="link">Weekly email</a></li>{% endblock crumbs %}
+{% block crumb %}Confirm{% endblock crumb %}
+{% block page_title %}{% if done %}You're signed up{% elif expired %}That link didn't work{% else %}Confirm your email{% endif %}{% endblock page_title %}
+{% block page_body %}
+<div class="digestPage flex flex-col gap-6">
+  {% if done %}
+    <div class="digestCard form-site flex flex-col gap-4 text-base">
+      <p>Your weekly email is on. To change your shows or stop it, <a href="{% url 'digest_sign_in' %}" class="link">sign in with a code</a>.</p>
+    </div>
+  {% elif expired %}
+    <div class="digestCard form-site flex flex-col gap-4 text-base">
+      <p>It may have expired or been changed. <a href="{% url 'digest_signup' %}" class="link">Sign up again</a> for a new one.</p>
+    </div>
+  {% else %}
+    <form method="post" action="{% url 'digest_confirm' token %}" class="digestCard form-site flex flex-col gap-4 text-base">
+      {% csrf_token %}
+      <p>Press the button to start your weekly email.</p>
+      <p><button type="submit" class="rounded-pill bg-ink px-5 py-2 text-sm font-medium text-on-ink hover:bg-quiet">Confirm</button></p>
+    </form>
+  {% endif %}
+</div>
+{% endblock page_body %}
