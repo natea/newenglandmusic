@@ -412,14 +412,46 @@ class Venue(models.Model):
     safety_url = models.URLField(max_length=1000, blank=True, default="")
     safety_notes = models.TextField(blank=True, default="")
 
+    # stored event html (core/templates/core/event.html) shows these and nothing else
+    # of a venue. saving any other field leaves the venue's events as they are.
+    EVENT_HTML_FIELDS = (
+        "name",
+        "city_town",
+        "neighborhood",
+        "state",
+        "age_policy",
+        "accessibility_notes",
+        "latitude",
+        "longitude",
+        "place_latitude",
+        "place_longitude",
+        "place_lookup_status",
+    )
+
     def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        previous = None
+        if self.pk is not None:
+            previous = (
+                type(self).objects.filter(pk=self.pk).values(*self.EVENT_HTML_FIELDS).first()
+            )
         if not self.slug:
             self.slug = venue_slug(self.name, self.city_town, exclude_pk=self.pk)
-        # actually save data to db
+            if update_fields is not None:
+                update_fields = {*update_fields, "slug"}
+                kwargs["update_fields"] = update_fields
         super().save(*args, **kwargs)
-        # for all related events, refresh their baked html
-        for event in self.event_set.all():
-            event.rebake_html()
+        if self._events_need_rebake(previous, kwargs.get("update_fields")):
+            for event in self.event_set.all():
+                event.rebake_html()
+
+    def _events_need_rebake(self, previous, update_fields):
+        if not previous:
+            return False
+        shown = self.EVENT_HTML_FIELDS
+        if update_fields is not None:
+            return bool(set(shown).intersection(update_fields))
+        return any(getattr(self, field) != previous[field] for field in shown)
 
     def get_absolute_url(self):
         return reverse("venue_page", kwargs={"slug": self.slug})

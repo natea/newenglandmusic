@@ -141,8 +141,8 @@ def rebake_events(venue):
 
 def save_venue(venue, fields):
     """
-    saves place fields with update() -- venue.save() would rebake every event -- and
-    rebakes the events only when the venue's location or map link actually changed
+    writes place fields with update(), and rebakes events only when the map pin or the
+    maps link changed, including events that aren't approved yet
     """
     before = (venue.exact_location, venue.google_maps_link)
     Venue.objects.filter(pk=venue.pk).update(**fields)

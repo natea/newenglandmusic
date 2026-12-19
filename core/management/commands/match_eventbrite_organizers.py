@@ -146,7 +146,6 @@ class Command(RecordedCommand, BaseCommand):
             else:
                 groups["linked"].append((venue, found))
                 if not options["dry_run"]:
-                    # update() rather than save(): saving a venue rebakes all its events
                     Venue.objects.filter(pk=venue.pk).update(
                         eventbrite_organizer_id=found["organizer_id"]
                     )

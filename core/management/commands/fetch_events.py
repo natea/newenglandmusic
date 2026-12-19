@@ -688,7 +688,6 @@ class Command(RecordedCommand, BaseCommand):
                 ticket_page = venue_links[0]
                 notes.append(f"seatgeek: ticket page set to {ticket_page}, from the venue's own site")
                 if not dry_run:
-                    # update() rather than save(): saving a venue rebakes all its events
                     Venue.objects.filter(pk=venue.pk, ticket_page_url="").update(ticket_page_url=ticket_page)
 
             # never seatgeek's own page, which resells tickets: the show's page on the
