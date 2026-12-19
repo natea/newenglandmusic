@@ -61,11 +61,15 @@ The `classify_events` command SHALL label existing upcoming imported events that
 - **THEN** it reports counts per kind and lists events that would be hidden, and no event changes
 
 ### Requirement: Labelling degrades safely
-Without `ANTHROPIC_API_KEY`, or when a labelling request fails, the events involved SHALL be saved unlabelled, SHALL remain in the default review list, and the failure SHALL be reported. A label outside the allowed kinds SHALL be treated as unlabelled.
+Without `ANTHROPIC_API_KEY`, or when a labelling request fails, the events involved SHALL be saved unlabelled, SHALL remain in the default review list, and the failure SHALL be reported. When Anthropic rejects the API key itself, labelling SHALL stop, and the run SHALL fail once its events are saved. A label outside the allowed kinds SHALL be treated as unlabelled.
 
 #### Scenario: No API key
 - **WHEN** `fetch_events` runs without `ANTHROPIC_API_KEY`
 - **THEN** events are saved unlabelled and appear in the default review list
+
+#### Scenario: Rejected API key
+- **WHEN** a labelling request is refused because the API key is invalid
+- **THEN** the events are saved unlabelled, no more labelling requests are made, and the run ends as failed, saying the key was rejected
 
 #### Scenario: Failed batch
 - **WHEN** a labelling request fails

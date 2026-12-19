@@ -52,6 +52,9 @@ SCRAPY_SETTINGS = {
     "DOWNLOAD_TIMEOUT": 20,
     "RETRY_TIMES": 1,
     "LOG_LEVEL": "WARNING",
+    # scrapy's debugging port, which we never use. on render something keeps connecting to it
+    # (2026-12-19), and each connection filled the run's output with a twisted traceback
+    "TELNETCONSOLE_ENABLED": False,
 }
 
 

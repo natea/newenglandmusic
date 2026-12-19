@@ -1,7 +1,7 @@
 import os
 from collections import defaultdict
 
-from core.event_fetching.classification import classify
+from core.event_fetching.classification import KEY_REJECTED, classify
 from core.models import Event
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
@@ -105,3 +105,5 @@ class Command(BaseCommand):
             )
         )
         self.stdout.write(f"tokens: {input_tokens} input / {output_tokens} output")
+        if any(error.startswith(KEY_REJECTED) for error in errors):
+            raise CommandError(f"{KEY_REJECTED}, so some events weren't labelled")

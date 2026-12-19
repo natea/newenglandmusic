@@ -3,6 +3,7 @@ import os
 from io import StringIO
 from unittest import mock
 
+from core.event_fetching.classification import KEY_REJECTED
 from core.management.commands import classify_events
 from core.models import Event, Venue
 from django.core.management import call_command
@@ -46,6 +47,12 @@ class ClassifyEventsTestCase(TestCase):
         out = StringIO()
         call_command("classify_events", *args, stdout=out)
         return out.getvalue()
+
+    def test_a_rejected_key_fails_the_command(self):
+        self.event("Band")
+        self.errors = [f"{KEY_REJECTED}: invalid x-api-key"]
+        with self.assertRaisesMessage(CommandError, KEY_REJECTED):
+            self.run_command()
 
     def test_labels_upcoming_unlabelled_imported_events(self):
         band = self.event("Band")

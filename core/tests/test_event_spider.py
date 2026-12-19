@@ -338,3 +338,6 @@ class CrawlSettingsTestCase(SimpleTestCase):
         self.assertTrue(SCRAPY_SETTINGS["AUTOTHROTTLE_ENABLED"])
         self.assertLessEqual(SCRAPY_SETTINGS["CONCURRENT_REQUESTS_PER_DOMAIN"], 2)
         self.assertEqual(SCRAPY_SETTINGS["USER_AGENT"], USER_AGENT)
+
+    def test_no_debugging_port(self):
+        self.assertFalse(SCRAPY_SETTINGS["TELNETCONSOLE_ENABLED"])

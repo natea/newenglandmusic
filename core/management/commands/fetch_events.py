@@ -7,7 +7,7 @@ import requests
 
 from core.geo_filters import NEW_ENGLAND_STATES
 from django.db.models import Q
-from core.event_fetching.classification import classify
+from core.event_fetching.classification import KEY_ERRORS, KEY_REJECTED, classify
 from core.event_fetching.eventbrite import EventbriteClient, EventbriteError, is_at_venue
 from core.event_fetching.eventbrite import to_event_dict as eventbrite_event
 from core.event_fetching.seatgeek import SeatGeekClient, SeatGeekError
@@ -75,6 +75,10 @@ when a linked venue's ical feed or json-ld fails on a run (no events and an erro
 its site blocks the server), it's fetched from its api in that run instead: ticketmaster,
 then eventbrite, then seatgeek. the failure is then only noted, not counted as a problem, and the
 venue's ical events are kept, as the feed should work again.
+
+when anthropic rejects the api key (expired, say), everything else is still fetched and saved,
+and then the run fails, so it isn't listed as succeeded (the key expired on 2026-11-23, and
+nobody noticed for four weeks).
 
 events are matched on external_id, so re-running updates events instead of duplicating
 them. new events are saved unapproved; already-approved events stay approved.
@@ -351,6 +355,7 @@ class Command(RecordedCommand, BaseCommand):
         if not targets:
             raise CommandError("no venues to fetch")
 
+        self.key_rejected = False
         self.stdout.write(f"fetching events for {len(targets)} venues...")
         events_by_venue = defaultdict(list)
         notes_by_venue = defaultdict(list)
@@ -418,6 +423,12 @@ class Command(RecordedCommand, BaseCommand):
             options["skip_ai"],
             options["model"],
         )
+        # last, so what the other sources found is saved and reported first
+        if self.key_rejected:
+            raise CommandError(
+                f"{KEY_REJECTED}, so ai extraction and labelling failed; "
+                "the other sources' events were handled as usual. replace the key"
+            )
 
     def fall_back_to_apis(
         self, crawl_targets, results, events_by_venue, notes_by_venue, dry_run,
@@ -769,6 +780,7 @@ class Command(RecordedCommand, BaseCommand):
                 if page["truncated"]:
                     notes.append("page text was truncated for ai extraction")
                 if error:
+                    self.key_rejected = self.key_rejected or isinstance(error, KEY_ERRORS)
                     notes.append(f"ai extraction failed: {error}"[:200])
                     continue
                 events_by_venue[page["target"]["sheet_id"]] += [
@@ -835,6 +847,7 @@ class Command(RecordedCommand, BaseCommand):
         for (_, data), kind in zip(needing, kinds):
             data["kind"] = kind
         for error in errors:
+            self.key_rejected = self.key_rejected or error.startswith(KEY_REJECTED)
             self.stdout.write(self.style.WARNING(error))
         self.stdout.write(
             f"labelling used {input_tokens} input / {output_tokens} output tokens"
