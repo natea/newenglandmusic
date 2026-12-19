@@ -13,6 +13,9 @@ from core.event_fetching.ai_extraction import MODEL, MODELS_WITH_FALLBACKS
 from core.event_fetching.kinds import KIND_DEFINITIONS, KINDS
 
 BATCH_SIZE = 50
+# anthropic refusing the key itself (expired, deleted, or not allowed), so no request can work
+KEY_ERRORS = (anthropic.AuthenticationError, anthropic.PermissionDeniedError)
+KEY_REJECTED = "anthropic rejected ANTHROPIC_API_KEY"
 MAX_DESCRIPTION_LENGTH = 300
 SYSTEM_PROMPT = f"""\
 You label events at music venues in the northeastern US, for a calendar of live music.
@@ -90,7 +93,8 @@ def classify(client, items, model=MODEL):
     """
     labels items -- dicts with title, artists, description and venue -- in batches.
     returns (a kind per item, "" when unlabelled; a list of error messages; input and
-    output token totals). a failed batch leaves only its own items unlabelled
+    output token totals). a failed batch leaves only its own items unlabelled, but a rejected
+    key ends the labelling, with one error that starts with KEY_REJECTED
     """
     kinds, errors = [], []
     input_tokens = output_tokens = 0
@@ -98,6 +102,10 @@ def classify(client, items, model=MODEL):
         batch = items[start : start + BATCH_SIZE]
         try:
             batch_kinds, usage = classify_batch(client, batch, model)
+        except KEY_ERRORS as e:
+            errors.append(f"{KEY_REJECTED}: {e}"[:200])
+            kinds += [""] * (len(items) - start)
+            break
         except (anthropic.APIError, ValueError, KeyError, StopIteration) as e:
             errors.append(f"labelling events {start + 1}-{start + len(batch)} failed: {e}"[:200])
             kinds += [""] * len(batch)

@@ -2,6 +2,8 @@ import json
 from types import SimpleNamespace
 from unittest import mock
 
+import anthropic
+
 from core.event_fetching import classification
 from core.event_fetching.kinds import KINDS
 from django.test import SimpleTestCase
@@ -29,6 +31,13 @@ def labelling_client(kind="live_music"):
 
     client.beta.messages.create.side_effect = create
     return client
+
+
+def rejected_key():
+    """anthropic's answer to an expired or deleted key"""
+    return anthropic.AuthenticationError(
+        "Error code: 401 - invalid x-api-key", response=mock.Mock(status_code=401, headers={}), body=None
+    )
 
 
 class ClassifyTestCase(SimpleTestCase):
@@ -94,6 +103,15 @@ class ClassifyTestCase(SimpleTestCase):
         self.assertEqual(kinds[50:100], [""] * 50)
         self.assertEqual(kinds[100:], ["other"] * 20)
         self.assertEqual(errors, ["labelling events 51-100 failed: bad json"])
+
+    def test_a_rejected_key_ends_the_labelling(self):
+        client = mock.Mock()
+        client.beta.messages.create.side_effect = rejected_key()
+        kinds, errors, _ = classification.classify(client, [item(i) for i in range(120)])
+        self.assertEqual(client.beta.messages.create.call_count, 1)
+        self.assertEqual(kinds, [""] * 120)
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith(classification.KEY_REJECTED))
 
     def test_cut_off_response_is_a_failure(self):
         client = mock.Mock()

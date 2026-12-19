@@ -53,11 +53,15 @@ Extraction SHALL use `claude-haiku-5-5` by default, and a different model SHALL 
 - **THEN** pages are extracted with claude-haiku-5-5 and the token usage is reported per venue and in total
 
 ### Requirement: Extraction failures don't stop the import
-Without an API key, or with `--skip-ai`, pages SHALL be skipped with a note. An API error, malformed output or a response that stops early SHALL be reported for that venue, and the run SHALL continue.
+Without an API key, or with `--skip-ai`, pages SHALL be skipped with a note. An API error, malformed output or a response that stops early SHALL be reported for that venue, and the run SHALL continue. When Anthropic rejects the API key itself, the run SHALL still save and report what the other sources found, and SHALL then fail, with an error naming the key's variable.
 
 #### Scenario: No API key
 - **WHEN** the import runs without `ANTHROPIC_API_KEY`
 - **THEN** AI pages are reported as skipped and events from other sources are still saved
+
+#### Scenario: Rejected API key
+- **WHEN** the import runs with an expired `ANTHROPIC_API_KEY`
+- **THEN** events from other sources are saved, each AI venue is reported as failed, and the run ends as failed, saying the key was rejected
 
 #### Scenario: Output cut off
 - **WHEN** a response stops for a reason other than finishing its turn
