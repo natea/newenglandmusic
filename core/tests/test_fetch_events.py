@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest import mock
 
 from core.event_fetching.ai_extraction import ExtractionError
+from core.event_fetching.classification import KEY_REJECTED
 from core.event_fetching.eventbrite import EventbriteClient, EventbriteError
 from core.event_fetching.seatgeek import SeatGeekClient, SeatGeekError
 from core.event_fetching.spider import VenueEventsSpider
@@ -13,6 +14,7 @@ from core.management.commands import fetch_events
 from core.event_sources import CSV_COLUMNS, save_event_source
 from core.job_runs import RecordedCommand
 from core.models import Event, JobRun, Venue, VenueEventSource, VenueFetchStatus
+from core.tests.test_classification import rejected_key
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.test import SimpleTestCase, TestCase
@@ -481,6 +483,33 @@ class FetchEventsTestCase(TestCase):
         with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test"}):
             output = self.fetch("--sheet-ids", "V0004", "--skip-ai")
         self.assertIn("ai extraction skipped (--skip-ai)", output)
+
+    def test_a_rejected_key_fails_the_run_after_saving_the_rest(self):
+        def results(targets):
+            by_id = {t["sheet_id"]: t for t in targets}
+            ical, ai = by_id["V0001"], by_id["V0004"]
+            # already labelled, so only the ai page needs the key
+            band = event("Band", kind="live_music")
+            return [
+                {"kind": "events", "target": ical, "events": [band], "url": ical["url"], "source": "ical"},
+                {"kind": "page", "target": ai, "url": ai["url"], "text": "page text", "truncated": False},
+            ]
+
+        self.crawl_returns(results)
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "expired"}), mock.patch(
+            "anthropic.Anthropic"
+        ), mock.patch("core.event_fetching.ai_extraction.extract_events", side_effect=rejected_key()):
+            with self.assertRaisesMessage(CommandError, KEY_REJECTED):
+                self.fetch("--sheet-ids", "V0001,V0004")
+
+        self.assertEqual([e.title for e in self.saved("V0001")], ["Band"])
+        run = JobRun.objects.get(command="fetch_events")
+        self.assertEqual(run.status, JobRun.Status.FAILED)
+        self.assertIn(KEY_REJECTED, run.error)
+        # the report, counts and problems are kept as on any run
+        self.assertIn(["events created", 1], run.summary)
+        self.assertEqual([p["sheet_id"] for p in run.problems], ["V0004"])
+        self.assertIn("ai extraction failed", VenueFetchStatus.objects.get(venue=self.venues["V0004"]).problems[0])
 
     def test_ai_failure_for_one_page_doesnt_stop_others(self):
         Venue.objects.create(sheet_id="V0007", name="Venue V0007")
@@ -1607,6 +1636,14 @@ class FetchEventsLabellingTestCase(TestCase):
         self.events_for("V0001", [event("Band")])
         output = self.fetch("--sheet-ids", "V0001")
         self.assertIn("labelling events 1-1 failed: overloaded", output)
+
+    def test_a_rejected_key_while_labelling_fails_the_run(self):
+        self.labels = {"Band": ""}
+        self.errors = [f"{KEY_REJECTED}: invalid x-api-key"]
+        self.events_for("V0001", [event("Band")])
+        with self.assertRaisesMessage(CommandError, KEY_REJECTED):
+            self.fetch("--sheet-ids", "V0001")
+        self.assertEqual([(e.title, e.kind) for e in self.saved()], [("Band", "")])
 
     def test_dry_run_labels_but_saves_nothing(self):
         self.labels = {"Trivia": "other"}
