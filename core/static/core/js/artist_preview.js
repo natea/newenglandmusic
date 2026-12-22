@@ -16,12 +16,8 @@ document.addEventListener("click", function (e) {
     return;
   }
   e.preventDefault();
-  if (window.siteAnalytics) {
-    // each button names its own service; bandcamp plays used to fall through to "spotify"
-    const service = isBandcamp ? "bandcamp"
-      : button.classList.contains("apple-play") ? "apple_music"
-      : button.classList.contains("youtube-play") ? "youtube" : "spotify";
-    window.siteAnalytics.capture("preview_played", { service: service });
+  if (window.siteAnalytics && button.dataset.service) {
+    window.siteAnalytics.capture("preview_played", { service: button.dataset.service });
   }
 
   // the discovery deck's card has a player of its own, which this button replaces
