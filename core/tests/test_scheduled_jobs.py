@@ -41,6 +41,34 @@ WEEKLY = [
 ]
 DIGEST = ["manage.py send_weekly_digests"]
 
+# a blueprint `value` on one of these is written back over the dashboard on every sync.
+# RC_DEVELOPER_INTERNAL_TOKEN was the fixed value "unused" until 6c7e9ca.
+SECRET_SETTING_SUFFIXES = (
+    "_KEY",
+    "_KEY_ID",
+    "_TOKEN",
+    "_SECRET",
+    "_PASSWORD",
+    "_CLIENT_ID",
+    "_CLIENT_SECRET",
+    "_PRIVATE_KEY",
+    "_SERVICE_ACCOUNT_JSON",
+)
+
+
+def secret_setting(name):
+    return "SECRET" in name or "PASSWORD" in name or "TOKEN" in name or name.endswith(SECRET_SETTING_SUFFIXES)
+
+
+def secret_values(services):
+    """(service name, env key) pairs whose secret is given a value in the blueprint"""
+    found = []
+    for service in services:
+        for var in service.get("envVars") or []:
+            if "value" in var and secret_setting(var["key"]):
+                found.append((service["name"], var["key"]))
+    return found
+
 
 class JobScriptsTestCase(SimpleTestCase):
     def run_job(self, script, fail_step=""):
@@ -179,18 +207,19 @@ class RenderConfigurationTestCase(SimpleTestCase):
                 "SITE_URL",
                 "YOUTUBE_PREVIEWS",
                 "LASTFM_API_KEY",
+                "RC_DEVELOPER_INTERNAL_TOKEN",
             },
         )
         self.assertEqual(
             self.keys_from_web(weekly),
-            {"DJANGO_SECRET_KEY", "TICKETMASTER_API_KEY", "EVENTBRITE_API_KEY", "SEATGEEK_CLIENT_ID", "API_CONTACT_EMAIL", "SITE_URL"},
+            {"DJANGO_SECRET_KEY", "TICKETMASTER_API_KEY", "EVENTBRITE_API_KEY", "SEATGEEK_CLIENT_ID", "API_CONTACT_EMAIL", "SITE_URL", "RC_DEVELOPER_INTERNAL_TOKEN"},
         )
         digest = self.services["newenglandmusic-digest"]
         # thursdays at 13:00 utc, a script that reports failure like the others
         self.assertEqual((digest["type"], digest["schedule"], digest["startCommand"]), ("cron", "0 13 * * 4", "./bin/digest.sh"))
         self.assertEqual(
             self.keys_from_web(digest),
-            {"DJANGO_SECRET_KEY", "SITE_URL", "DEFAULT_FROM_EMAIL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"},
+            {"DJANGO_SECRET_KEY", "SITE_URL", "DEFAULT_FROM_EMAIL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "RC_DEVELOPER_INTERNAL_TOKEN"},
         )
         for job in (daily, weekly, digest):
             database = next(var for var in job["envVars"] if var["key"] == "DATABASE_URL")
@@ -201,6 +230,10 @@ class RenderConfigurationTestCase(SimpleTestCase):
         for name in ("newenglandmusic-daily", "newenglandmusic-weekly", "newenglandmusic-digest"):
             build = (ROOT / self.services[name]["buildCommand"]).read_text()
             self.assertNotIn("migrate", re.sub(r"#.*", "", build), name)
+
+    def test_a_secret_has_no_value_in_the_blueprint(self):
+        # a value is applied on every blueprint sync, over whatever the dashboard has
+        self.assertEqual(secret_values(self.services.values()), [])
 
     def test_the_web_service_declares_what_the_digest_job_copies(self):
         web = {var["key"]: var for var in self.services["newenglandmusic"]["envVars"]}
